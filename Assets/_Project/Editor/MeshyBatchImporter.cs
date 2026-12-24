@@ -129,9 +129,25 @@ namespace TheHunt.EditorTools
                     var go = InstantiateAsset(path, artRoot);
                     if (go == null) continue;
                     go.name = "Meshy NPC - " + SafeName(Path.GetFileNameWithoutExtension(path));
-                    go.transform.position = starts[placed % starts.Length];
-                    go.transform.rotation = Quaternion.identity;
-                    go.transform.localScale = Vector3.one;
+                    string[] npcNames = { "NPC Farmer - Placeholder", "NPC Herbalist - Placeholder", "NPC Resident - Placeholder", "NPC Merchant - Placeholder" };
+                    GameObject host = placed < npcNames.Length ? GameObject.Find(npcNames[placed]) : null;
+                    if (host != null)
+                    {
+                        go.transform.SetParent(host.transform, false);
+                        go.transform.localPosition = Vector3.zero;
+                        go.transform.localRotation = Quaternion.identity;
+                        go.transform.localScale = Vector3.one;
+                        var placeholderRenderer = host.GetComponent<MeshRenderer>();
+                        if (placeholderRenderer != null) placeholderRenderer.enabled = false;
+                        var placeholderCollider = host.GetComponent<CapsuleCollider>();
+                        if (placeholderCollider != null) placeholderCollider.enabled = false;
+                    }
+                    else
+                    {
+                        go.transform.position = starts[placed % starts.Length];
+                        go.transform.rotation = Quaternion.identity;
+                        go.transform.localScale = Vector3.one;
+                    }
                     used.Add(key); placed++;
                 }
                 else if (well)
