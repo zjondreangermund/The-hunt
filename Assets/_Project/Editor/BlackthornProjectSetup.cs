@@ -182,6 +182,7 @@ namespace TheHunt.EditorTools
             agent.angularSpeed=240;
             agent.acceleration=8;
             agent.radius=0.35f;
+            agent.baseOffset=-1f;
             var schedule=npc.AddComponent<TheHunt.AI.VillageNpcScheduleAgent>();
             var so=new SerializedObject(schedule);
             var list=so.FindProperty("schedule");
