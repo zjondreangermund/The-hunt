@@ -185,6 +185,51 @@ namespace TheHunt.EditorTools
                 "OK");
         }
 
+        [MenuItem("THE HUNT/5 - Fit Selected Meshy Character to Ground")]
+        public static void FitSelectedCharacterToGround()
+        {
+            var selected = Selection.activeGameObject;
+            if (selected == null)
+            {
+                EditorUtility.DisplayDialog("Fit Meshy Character", "Select a Meshy character instance in the Hierarchy first.", "OK");
+                return;
+            }
+
+            var renderers = selected.GetComponentsInChildren<Renderer>(true)
+                .Where(r => r.enabled && r.bounds.size.sqrMagnitude > 0.000001f).ToArray();
+            if (renderers.Length == 0)
+            {
+                EditorUtility.DisplayDialog("Fit Meshy Character", "No visible renderers were found under the selected object.", "OK");
+                return;
+            }
+
+            Bounds bounds = renderers[0].bounds;
+            foreach (var renderer in renderers.Skip(1)) bounds.Encapsulate(renderer.bounds);
+            if (bounds.size.y < 0.0001f)
+            {
+                EditorUtility.DisplayDialog("Fit Meshy Character", "The model has no usable height. Check its imported mesh.", "OK");
+                return;
+            }
+
+            Undo.RecordObject(selected.transform, "Fit Meshy Character");
+            float factor = 1.75f / bounds.size.y;
+            selected.transform.localScale *= factor;
+
+            renderers = selected.GetComponentsInChildren<Renderer>(true)
+                .Where(r => r.enabled && r.bounds.size.sqrMagnitude > 0.000001f).ToArray();
+            bounds = renderers[0].bounds;
+            foreach (var renderer in renderers.Skip(1)) bounds.Encapsulate(renderer.bounds);
+            Vector3 position = selected.transform.position;
+            position.y += 0.03f - bounds.min.y;
+            selected.transform.position = position;
+
+            EditorSceneManager.MarkSceneDirty(selected.scene);
+            EditorSceneManager.SaveScene(selected.scene);
+            EditorUtility.DisplayDialog("Fit Meshy Character",
+                "Adjusted " + selected.name + " to approximately 1.75 metres tall and placed its lowest visible point just above ground. Inspect the result; if this asset is not a character, undo with Ctrl+Z.",
+                "OK");
+        }
+
         private static GameObject InstantiateAsset(string path, Transform parent)
         {
             GameObject asset = AssetDatabase.LoadAssetAtPath<GameObject>(path);
