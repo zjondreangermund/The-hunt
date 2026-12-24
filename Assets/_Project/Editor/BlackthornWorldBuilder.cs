@@ -107,6 +107,8 @@ namespace TheHunt.EditorTools
 
             // Reposition the main landmarks and NPC destinations to the new connected world.
             MoveObject("Meshy - Stone Well", new Vector3(0f, 0.2f, 0f), 0f);
+            // The supplied Meshy stone well FBX is lying on its side; correct its import axis.
+            CorrectModelAxis("Meshy - Stone Well", -90f);
             MoveObject("NPC Destination - Square", new Vector3(4f, 0.2f, 4f), 0f);
             MoveObject("NPC Destination - Tavern", new Vector3(-16f, 0.2f, 12f), 0f);
             MoveObject("NPC Destination - Market", new Vector3(16f, 0.2f, 12f), 0f);
@@ -366,6 +368,13 @@ namespace TheHunt.EditorTools
             if (asset == null) return null;
             var instance = PrefabUtility.InstantiatePrefab(asset) as GameObject;
             return instance != null ? instance : UnityEngine.Object.Instantiate(asset);
+        }
+
+        private static void CorrectModelAxis(string name, float xRotation)
+        {
+            GameObject go = GameObject.Find(name);
+            if (go == null) return;
+            go.transform.rotation = Quaternion.Euler(xRotation, 0f, 0f);
         }
 
         private static void MoveObject(string name, Vector3 position, float yaw)
