@@ -217,6 +217,7 @@ namespace TheHunt.EditorTools
                 .ToArray();
             foreach (var child in generatedChildren) Undo.DestroyObjectImmediate(child.gameObject);
 
+            ConfigureHumanoidRig(path);
             GameObject visual = InstantiateModel(path);
             if (visual == null)
             {
@@ -231,12 +232,48 @@ namespace TheHunt.EditorTools
             visual.transform.localScale = Vector3.one;
             FitToHeight(visual, HumanHeight, false);
             RepairSceneInstanceMaterials(visual, path);
+            AttachRelaxedHumanoidPose(visual, path);
 
             var placeholder = host.GetComponent<MeshRenderer>();
             if (placeholder != null) placeholder.enabled = false;
             // Keep the placeholder collider/agent/schedule components; only its visible capsule is replaced.
             placed++;
             report.Add(hostName + ": " + Path.GetFileNameWithoutExtension(path) + " fitted to 1.75 m.");
+        }
+
+        private static void ConfigureHumanoidRig(string modelPath)
+        {
+            if (!modelPath.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase)) return;
+            var importer = AssetImporter.GetAtPath(modelPath) as ModelImporter;
+            if (importer == null) return;
+            if (importer.animationType == ModelImporterAnimationType.Human &&
+                importer.avatarSetup == ModelImporterAvatarSetup.CreateFromThisModel &&
+                importer.importAnimation) return;
+
+            importer.animationType = ModelImporterAnimationType.Human;
+            importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            importer.importAnimation = true;
+            importer.SaveAndReimport();
+        }
+
+        private static void AttachRelaxedHumanoidPose(GameObject visual, string modelPath)
+        {
+            Avatar avatar = AssetDatabase.LoadAllAssetsAtPath(modelPath).OfType<Avatar>()
+                .FirstOrDefault(a => a != null && a.isValid && a.isHuman);
+            if (avatar == null)
+            {
+                Debug.LogWarning("[THE HUNT] " + Path.GetFileName(modelPath) +
+                    " has no valid Humanoid Avatar. It needs a properly rigged humanoid mesh; a static/unrigged model cannot be animated.");
+                return;
+            }
+
+            Animator animator = visual.GetComponent<Animator>();
+            if (animator == null) animator = visual.AddComponent<Animator>();
+            animator.avatar = avatar;
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            if (visual.GetComponent<VillageNpcHumanoidPose>() == null)
+                visual.AddComponent<VillageNpcHumanoidPose>();
         }
 
         private static int RepairModelMaterials(string modelPath)
