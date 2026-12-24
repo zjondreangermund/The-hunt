@@ -195,7 +195,7 @@ namespace TheHunt.Gameplay
 
         private void CheckVillagerWinByVotes()
         {
-            if (participants.Where((p, i) => p.isAlive && IsWolf(i)).All(p => !p.isAlive))
+            if (participants.Where((p, i) => IsWolf(i)).All(p => !p.isAlive))
                 Finish(HuntWinSide.Villagers, "Both werewolves were identified and eliminated.");
         }
 
