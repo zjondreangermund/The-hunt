@@ -136,8 +136,10 @@ namespace TheHunt.EditorTools
             }
 
             // Reuse a previously placed visual if its source model matches; otherwise replace only our generated visual.
-            Transform existingVisual = host.transform.Find("Meshy Visual");
-            if (existingVisual != null) Undo.DestroyObjectImmediate(existingVisual.gameObject);
+            var generatedChildren = host.transform.Cast<Transform>()
+                .Where(t => t.name == "Meshy Visual" || t.name.StartsWith("Meshy NPC - ", StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+            foreach (var child in generatedChildren) Undo.DestroyObjectImmediate(child.gameObject);
 
             GameObject visual = InstantiateModel(path);
             if (visual == null)
@@ -175,10 +177,10 @@ namespace TheHunt.EditorTools
             string normalPath = texturePaths.FirstOrDefault(p =>
                 Path.GetFileNameWithoutExtension(p).IndexOf("normal", StringComparison.OrdinalIgnoreCase) >= 0);
 
-            Texture2D albedo = string.IsNullOrEmpty(albedoPath) ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(albedoPath);
-            Texture2D normal = string.IsNullOrEmpty(normalPath) ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
             if (!string.IsNullOrEmpty(normalPath))
                 ConfigureNormalMap(normalPath);
+            Texture2D albedo = string.IsNullOrEmpty(albedoPath) ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(albedoPath);
+            Texture2D normal = string.IsNullOrEmpty(normalPath) ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
 
             var materials = new List<Material>();
             materials.AddRange(AssetDatabase.FindAssets("t:Material", new[] { directory })
@@ -216,45 +218,16 @@ namespace TheHunt.EditorTools
 
         private static void RepairSceneInstanceMaterials(GameObject instance, string modelPath)
         {
-            string directory = Path.GetDirectoryName(modelPath).Replace("\\", "/");
-            string modelName = Path.GetFileNameWithoutExtension(modelPath);
-            var texturePaths = AssetDatabase.FindAssets("t:Texture2D", new[] { directory })
-                .Select(AssetDatabase.GUIDToAssetPath).ToList();
-            string albedoPath = texturePaths
-                .Where(p => IsAlbedoCandidate(Path.GetFileNameWithoutExtension(p)))
-                .OrderByDescending(p => AlbedoScore(Path.GetFileNameWithoutExtension(p), modelName))
-                .FirstOrDefault();
-            string normalPath = texturePaths.FirstOrDefault(p =>
-                Path.GetFileNameWithoutExtension(p).IndexOf("normal", StringComparison.OrdinalIgnoreCase) >= 0);
-            var albedo = string.IsNullOrEmpty(albedoPath) ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(albedoPath);
-            var normal = string.IsNullOrEmpty(normalPath) ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
-
+            // Imported FBX materials are persistent assets. RepairModelMaterials has already
+            // updated those source materials, so keep the renderer referencing them rather
+            // than assigning non-persistent, scene-only Material clones.
             foreach (var renderer in instance.GetComponentsInChildren<Renderer>(true))
             {
-                var shared = renderer.sharedMaterials;
-                for (int i = 0; i < shared.Length; i++)
+                foreach (var material in renderer.sharedMaterials)
                 {
-                    Material source = shared[i];
-                    if (source == null) continue;
-                    Material material = new Material(source);
-                    material.name = source.name + " - Blackthorn";
-                    if (albedo != null)
-                    {
-                        if (material.HasProperty("_MainTex")) material.SetTexture("_MainTex", albedo);
-                        if (material.HasProperty("_BaseMap")) material.SetTexture("_BaseMap", albedo);
-                        if (material.HasProperty("_Color")) material.SetColor("_Color", Color.white);
-                        if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", Color.white);
-                    }
-                    if (normal != null && material.HasProperty("_BumpMap"))
-                    {
-                        material.SetTexture("_BumpMap", normal);
-                        material.EnableKeyword("_NORMALMAP");
-                    }
-                    if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", 0.22f);
-                    if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0.22f);
-                    shared[i] = material;
+                    if (material != null && EditorUtility.IsPersistent(material))
+                        EditorUtility.SetDirty(material);
                 }
-                renderer.sharedMaterials = shared;
             }
         }
 
@@ -330,8 +303,10 @@ namespace TheHunt.EditorTools
             }
             else
             {
+                // The existing NPC capsule is centred at roughly 1 m and its NavMeshAgent
+                // uses a -1 m base offset. Place the model's lowest visible point on world Y=0.
                 Vector3 p = root.transform.localPosition;
-                p.y -= bounds.min.y - root.transform.parent.position.y;
+                p.y -= bounds.min.y;
                 root.transform.localPosition = p;
             }
         }
