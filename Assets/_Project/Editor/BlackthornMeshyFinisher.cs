@@ -218,7 +218,6 @@ namespace TheHunt.EditorTools
                 .ToArray();
             foreach (var child in generatedChildren) Undo.DestroyObjectImmediate(child.gameObject);
 
-            ConfigureHumanoidRig(path);
             GameObject visual = InstantiateModel(path);
             if (visual == null)
             {
@@ -242,29 +241,16 @@ namespace TheHunt.EditorTools
             report.Add(hostName + ": " + Path.GetFileNameWithoutExtension(path) + " fitted to 1.75 m.");
         }
 
-        private static void ConfigureHumanoidRig(string modelPath)
-        {
-            if (!modelPath.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase)) return;
-            var importer = AssetImporter.GetAtPath(modelPath) as ModelImporter;
-            if (importer == null) return;
-            if (importer.animationType == ModelImporterAnimationType.Human &&
-                importer.avatarSetup == ModelImporterAvatarSetup.CreateFromThisModel &&
-                importer.importAnimation) return;
-
-            importer.animationType = ModelImporterAnimationType.Human;
-            importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
-            importer.importAnimation = true;
-            importer.SaveAndReimport();
-        }
-
         private static void AttachRelaxedHumanoidPose(GameObject visual, string modelPath)
         {
+            // Only attach the pose controller when the imported model already has a valid
+            // Humanoid Avatar. Never force a generated Meshy mesh into an invalid rig.
             Avatar avatar = AssetDatabase.LoadAllAssetsAtPath(modelPath).OfType<Avatar>()
                 .FirstOrDefault(a => a != null && a.isValid && a.isHuman);
             if (avatar == null)
             {
-                Debug.LogWarning("[THE HUNT] " + Path.GetFileName(modelPath) +
-                    " has no valid Humanoid Avatar. It needs a properly rigged humanoid mesh; a static/unrigged model cannot be animated.");
+                Debug.Log("[THE HUNT] " + Path.GetFileName(modelPath) +
+                    " is a static/unrigged model. It has been kept as a visual asset; humanoid animation requires proper rigging.");
                 return;
             }
 
