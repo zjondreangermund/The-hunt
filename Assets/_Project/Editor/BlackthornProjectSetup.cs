@@ -185,6 +185,12 @@ namespace TheHunt.EditorTools
             agent.baseOffset=-1f;
             var schedule=npc.AddComponent<TheHunt.AI.VillageNpcScheduleAgent>();
             var so=new SerializedObject(schedule);
+            var clock = so.FindProperty("advanceClockLocally");
+            if (clock != null) clock.boolValue = true;
+            var clockRate = so.FindProperty("gameHoursPerRealSecond");
+            if (clockRate != null) clockRate.floatValue = 0.01f; // one in-game day per 40 real minutes
+            var scheduleCheck = so.FindProperty("scheduleCheckSeconds");
+            if (scheduleCheck != null) scheduleCheck.floatValue = 3f;
             var list=so.FindProperty("schedule");
             list.ClearArray();
             for(int i=0;i<stops.Length;i++)
