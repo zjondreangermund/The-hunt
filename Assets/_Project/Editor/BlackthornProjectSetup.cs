@@ -156,10 +156,10 @@ namespace TheHunt.EditorTools
 
             // Bake after all colliders are in the scene.
             surface.BuildNavMesh();
-            SpawnNpc(actorsRoot.transform,"NPC Farmer",new Vector3(5,0.15f,5),new[]{square,market,tavern},new[]{7f,11f,18f},new[]{10f,16f,22f});
-            SpawnNpc(actorsRoot.transform,"NPC Herbalist",new Vector3(-5,0.15f,5),new[]{square,forest,churchPath},new[]{6f,12f,18f},new[]{9f,16f,23f});
-            SpawnNpc(actorsRoot.transform,"NPC Resident",new Vector3(-8,0.15f,-5),new[]{square,tavern,mill},new[]{7f,13f,19f},new[]{10f,17f,23f});
-            SpawnNpc(actorsRoot.transform,"NPC Merchant",new Vector3(8,0.15f,-5),new[]{market,square,smith},new[]{6f,12f,18f},new[]{10f,16f,22f});
+            SpawnNpc(actorsRoot.transform,"NPC Farmer",new Vector3(5,1f,5),new[]{square,market,tavern},new[]{0f,10f,16f},new[]{10f,16f,24f});
+            SpawnNpc(actorsRoot.transform,"NPC Herbalist",new Vector3(-5,1f,5),new[]{square,forest,churchPath},new[]{0f,9f,16f},new[]{9f,16f,24f});
+            SpawnNpc(actorsRoot.transform,"NPC Resident",new Vector3(-8,1f,-5),new[]{square,tavern,mill},new[]{0f,10f,17f},new[]{10f,17f,24f});
+            SpawnNpc(actorsRoot.transform,"NPC Merchant",new Vector3(8,1f,-5),new[]{market,square,smith},new[]{0f,10f,16f},new[]{10f,16f,24f});
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene,ScenePath);
