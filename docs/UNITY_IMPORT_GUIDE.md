@@ -116,3 +116,10 @@ This pass creates:
 The original greybox floor and district blockout renderers/colliders are disabled, not deleted. The generated world is placed under `BLACKTHORN_VILLAGE/07 - Continuous World`; roads and square are under `10 - Connected Road Network`.
 
 This is the first world-layout pass, not final art polish. The repeated Eldor house is a temporary kit until each house in the collection can be confirmed as a separate mesh/object. Terrain textures, vegetation, fences, detailed road shoulders, building interiors, doors, lighting and final collision optimisation remain later environment-art tasks.
+
+
+### Terrain module warning fix
+
+The Unity 6.3 project manifest now includes `com.unity.modules.terrain` (1.0.0), which the NavMesh builder needs to read Terrain colliders. The world builder also persists its generated TerrainData asset at `Assets/_Project/Generated/BlackthornTerrainData.asset` and samples terrain height for the road and square surfaces so they follow the landscape instead of being buried or floating.
+
+After pulling the update, let Unity finish resolving packages, then run `THE HUNT > 7 - Build Continuous Blackthorn World` again. Confirm the Terrain module warning is gone and inspect the rebuilt world. The generated scene still needs local Unity validation.
