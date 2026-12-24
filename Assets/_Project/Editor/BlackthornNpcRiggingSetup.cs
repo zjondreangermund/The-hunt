@@ -75,6 +75,7 @@ namespace TheHunt.EditorTools
 
                 AnimationClip idle = null;
                 AnimationClip walk = null;
+                AnimationClip run = null;
                 foreach (string animationPath in models.Where(p => p != basePath))
                 {
                     ModelImporter importer = AssetImporter.GetAtPath(animationPath) as ModelImporter;
@@ -88,14 +89,17 @@ namespace TheHunt.EditorTools
                         importer.SaveAndReimport();
                     }
 
+                    // Meshy can export several named Mixamo takes into one FBX.
+                    // Select clips by their actual take names, not only by the FBX filename.
                     var clips = AssetDatabase.LoadAllAssetsAtPath(animationPath).OfType<AnimationClip>()
-                        .Where(c => c != null && !c.name.StartsWith("__preview__", StringComparison.OrdinalIgnoreCase))
+                        .Where(clip => clip != null && !clip.name.StartsWith("__preview__", StringComparison.OrdinalIgnoreCase))
                         .ToArray();
-                    string fileName = Path.GetFileNameWithoutExtension(animationPath);
-                    AnimationClip selected = clips.FirstOrDefault();
-                    if (selected == null) continue;
-                    if (NameHas(fileName + " " + selected.name, "idle", "breath", "standing")) idle = selected;
-                    if (NameHas(fileName + " " + selected.name, "walk", "walking", "locomotion")) walk = selected;
+                    foreach (AnimationClip clip in clips)
+                    {
+                        if (idle == null && NameHas(clip.name, "idle", "breath", "standing")) idle = clip;
+                        if (walk == null && NameHas(clip.name, "walk", "walking", "locomotion")) walk = clip;
+                        if (run == null && NameHas(clip.name, "running", "run")) run = clip;
+                    }
                 }
 
                 if (idle == null || walk == null)
@@ -106,6 +110,8 @@ namespace TheHunt.EditorTools
                 }
 
                 string controllerPath = Output + "/" + character + ".controller";
+                if (AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath) != null)
+                    AssetDatabase.DeleteAsset(controllerPath);
                 AnimatorController controller = AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
                 controller.AddParameter("Speed", AnimatorControllerParameterType.Float);
                 controller.AddParameter("MoveSpeed", AnimatorControllerParameterType.Float);
