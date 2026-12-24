@@ -75,3 +75,25 @@ To use it:
 8. Use `GoToTemporaryDestination` for an alarm, event or scripted reaction, then `ResumeSchedule` to return to routine.
 
 This component is a starter for local prototype movement. It is not yet a complete NPC brain: animation, interaction, perception, crowd avoidance tuning, pooling and multiplayer authority still need implementation.
+
+
+## 8. One-click Blackthorn Meshy finishing pass
+
+After the eight ZIPs have been extracted and Unity has imported their FBX files, use:
+
+`THE HUNT > 6 - Finish Meshy Models (Auto)`
+
+The finishing pass:
+- Scans the imported model folders for Nightfang, Wandering Herbalist, Medieval Peasant Man, Bram Tavern Keeper, Eldor Village House, Medieval Houses Collection and Medieval Stone Well.
+- Finds colour and normal textures by filename, assigns them to imported materials, and changes normal texture import type to Normal Map.
+- Removes only the earlier generated Meshy placement instances under the generated Meshy Models parent, then stages the source models again.
+- Places the well in the square, the two house assets at the residential plots, human visuals under the existing NPC agent objects, and Nightfang at the forest approach.
+- Fits characters and environment pieces using renderer bounds, rather than arbitrary scale guesses.
+- Hides the blockout residential plots and temporary well only where matching Meshy replacements were found.
+- Saves the local BlackthornVillage scene.
+
+The original ZIP archives and imported source files are not deleted. The finishing pass only replaces generated scene instances and does not delete source assets.
+
+## 9. Animation status
+
+The Meshy Nightfang FBX inspected during the first local test reported no animation data. The model can be positioned and used as a visual, but it will not have a real walk/idle cycle until a compatible creature rig and animations are supplied or authored. Apply the same check to each villager FBX. The schedule agent can move the NPC root on the NavMesh, but an unrigged/static model will slide rather than perform a skeletal walk cycle. Do not set Humanoid on Nightfang unless a compatible skeleton is present.
