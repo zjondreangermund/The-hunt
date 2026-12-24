@@ -93,6 +93,12 @@ namespace TheHunt.EditorTools
             // The Houses Collection export is a combined diorama-like cluster, not a single house.
             // Remove its generated instance instead of placing that whole cluster on one plot.
             RemoveGeneratedHouseCollection();
+            string townPath = FindModel("medieval_houses_collection", "medievalhousescollection");
+            if (!string.IsNullOrEmpty(townPath))
+                PlaceTownCollection(worldRoot, townPath);
+            else
+                Debug.LogWarning("[THE HUNT] Medieval Houses Collection town asset was not found; continuing with individual houses.");
+
             string housePath = FindModel("eldorvillagehouse3d", "eldor_village_house");
             if (!string.IsNullOrEmpty(housePath))
                 PlaceDistributedHouses(worldRoot, housePath);
@@ -240,6 +246,43 @@ namespace TheHunt.EditorTools
             }, 8f, "River - Winding Water Channel");
         }
 
+        private static void PlaceTownCollection(Transform parent, string path)
+        {
+            GameObject town = InstantiateModel(path);
+            if (town == null) return;
+            town.name = "Blackthorn - Medieval Small Town";
+            town.transform.SetParent(parent, false);
+            town.transform.position = new Vector3(0f, 0f, 48f);
+            // Correct the same FBX axis orientation as the individual Meshy buildings.
+            town.transform.rotation = Quaternion.Euler(-90f, 0f, 0f);
+            FitWidth(town, 46f);
+            FitToTerrain(town);
+            AddBuildingColliders(town);
+        }
+
+        private static void FitWidth(GameObject root, float targetWidth)
+        {
+            var renderers = root.GetComponentsInChildren<Renderer>(true);
+            if (renderers.Length == 0) return;
+            Bounds bounds = renderers[0].bounds;
+            foreach (var renderer in renderers.Skip(1)) bounds.Encapsulate(renderer.bounds);
+            float width = Mathf.Max(bounds.size.x, bounds.size.z);
+            if (width > 0.001f) root.transform.localScale *= targetWidth / width;
+        }
+
+        private static void FitToTerrain(GameObject root)
+        {
+            var renderers = root.GetComponentsInChildren<Renderer>(true);
+            if (renderers.Length == 0) return;
+            Bounds bounds = renderers[0].bounds;
+            foreach (var renderer in renderers.Skip(1)) bounds.Encapsulate(renderer.bounds);
+            Vector3 position = root.transform.position;
+            Terrain terrain = UnityEngine.Object.FindFirstObjectByType<Terrain>();
+            float groundY = terrain != null ? terrain.SampleHeight(position) + terrain.transform.position.y : 0f;
+            position.y += groundY - bounds.min.y;
+            root.transform.position = position;
+        }
+
         private static void PlaceDistributedHouses(Transform parent, string path)
         {
             // One validated house asset is reused as a first-pass village kit.
@@ -259,7 +302,9 @@ namespace TheHunt.EditorTools
                 house.name = "Blackthorn House " + (i + 1).ToString("00");
                 house.transform.SetParent(parent, false);
                 house.transform.position = positions[i];
-                house.transform.rotation = Quaternion.Euler(0f, rotations[i], 0f);
+                // Meshy FBX buildings are authored with their vertical axis on the FBX X axis.
+                // Apply the -90 degree import-axis correction before the per-house yaw.
+                house.transform.rotation = Quaternion.Euler(-90f, rotations[i], 0f);
                 FitHeight(house, 5.2f);
                 AddBuildingColliders(house);
             }
