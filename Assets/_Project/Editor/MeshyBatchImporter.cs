@@ -187,7 +187,7 @@ namespace TheHunt.EditorTools
 
         private static GameObject InstantiateAsset(string path, Transform parent)
         {
-            UnityEngine.Object asset = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            GameObject asset = AssetDatabase.LoadAssetAtPath<GameObject>(path);
             if (asset == null) return null;
             GameObject instance = PrefabUtility.InstantiatePrefab(asset) as GameObject;
             if (instance == null) instance = UnityEngine.Object.Instantiate(asset);
