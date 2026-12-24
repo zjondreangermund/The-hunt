@@ -161,6 +161,11 @@ namespace TheHunt.EditorTools
             }
 
             data.SetHeights(0, 0, heights);
+            const string terrainDataPath = "Assets/_Project/Generated/BlackthornTerrainData.asset";
+            TerrainData existingData = AssetDatabase.LoadAssetAtPath<TerrainData>(terrainDataPath);
+            if (existingData != null) AssetDatabase.DeleteAsset(terrainDataPath);
+            AssetDatabase.CreateAsset(data, terrainDataPath);
+            AssetDatabase.SaveAssets();
             var terrainObject = Terrain.CreateTerrainGameObject(data);
             terrainObject.name = "Blackthorn - Continuous Sculpted Landscape";
             terrainObject.transform.SetParent(parent, false);
@@ -176,7 +181,8 @@ namespace TheHunt.EditorTools
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name = "Central Square - Paved";
             go.transform.SetParent(parent, false);
-            go.transform.position = new Vector3(0f, 0.13f, 0f);
+            float groundY = SampleGroundY(Vector3.zero);
+            go.transform.position = new Vector3(0f, groundY + 0.13f, 0f);
             go.transform.localScale = new Vector3(27f, 0.22f, 27f);
             go.GetComponent<Renderer>().sharedMaterial = material;
         }
@@ -187,6 +193,7 @@ namespace TheHunt.EditorTools
             var triangles = new List<int>();
             for (int i = 0; i < points.Length; i++)
             {
+                points[i].y = SampleGroundY(points[i]) + 0.13f;
                 Vector3 tangent;
                 if (i == 0) tangent = (points[1] - points[0]).normalized;
                 else if (i == points.Length - 1) tangent = (points[i] - points[i - 1]).normalized;
@@ -215,6 +222,12 @@ namespace TheHunt.EditorTools
             renderer.sharedMaterial = material;
             var collider = go.AddComponent<MeshCollider>();
             collider.sharedMesh = mesh;
+        }
+
+        private static float SampleGroundY(Vector3 position)
+        {
+            Terrain terrain = UnityEngine.Object.FindFirstObjectByType<Terrain>();
+            return terrain != null ? terrain.SampleHeight(position) + terrain.transform.position.y : 0f;
         }
 
         private static void CreateRiver(Transform parent, Material material)
