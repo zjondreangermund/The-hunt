@@ -144,7 +144,8 @@ namespace TheHunt.Gameplay
         public bool CastVote(int voterIndex, int targetIndex)
         {
             if (phase != HuntMatchPhase.EmergencyMeeting || !IsLivingIndex(voterIndex) ||
-                targetIndex < -1 || targetIndex >= participants.Count || targetIndex == voterIndex ||\n                (targetIndex >= 0 && !participants[targetIndex].isAlive))
+                targetIndex < -1 || targetIndex >= participants.Count || targetIndex == voterIndex ||
+                (targetIndex >= 0 && !participants[targetIndex].isAlive))
                 return false;
             var voter = participants[voterIndex];
             if (voter.hasVoted) return false;
