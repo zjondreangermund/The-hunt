@@ -97,3 +97,22 @@ The original ZIP archives and imported source files are not deleted. The finishi
 ## 9. Animation status
 
 The Meshy Nightfang FBX inspected during the first local test reported no animation data. The model can be positioned and used as a visual, but it will not have a real walk/idle cycle until a compatible creature rig and animations are supplied or authored. Apply the same check to each villager FBX. The schedule agent can move the NPC root on the NavMesh, but an unrigged/static model will slide rather than perform a skeletal walk cycle. Do not set Humanoid on Nightfang unless a compatible skeleton is present.
+
+
+## 10. Build the continuous Blackthorn world
+
+The original greybox is only a layout guide. To replace the flat floor and the single clustered house placement with a connected world, run:
+
+`THE HUNT > 7 - Build Continuous Blackthorn World`
+
+This pass creates:
+- A continuous 220 m × 220 m sculpted Terrain with a flatter settlement centre and gently rolling outer ground.
+- A paved central square and connected winding roads extending into the residential, forest and mill areas.
+- A river corridor along the eastern edge.
+- Ten distributed first-pass house placements using the individual Eldor Village House asset, arranged around the connected road network rather than stacked together.
+- Updated NPC destination points and a new NavMesh bake over the landscape and roads.
+- Removal of the generated Medieval Houses Collection scene instance, because that export behaves as a combined cluster and is not suitable as one individual building. The imported source FBX remains in the Project.
+
+The original greybox floor and district blockout renderers/colliders are disabled, not deleted. The generated world is placed under `BLACKTHORN_VILLAGE/07 - Continuous World`; roads and square are under `10 - Connected Road Network`.
+
+This is the first world-layout pass, not final art polish. The repeated Eldor house is a temporary kit until each house in the collection can be confirmed as a separate mesh/object. Terrain textures, vegetation, fences, detailed road shoulders, building interiors, doors, lighting and final collision optimisation remain later environment-art tasks.
