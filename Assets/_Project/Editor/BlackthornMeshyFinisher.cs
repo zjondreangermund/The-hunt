@@ -234,6 +234,13 @@ namespace TheHunt.EditorTools
             RepairSceneInstanceMaterials(visual, path);
             AttachRelaxedHumanoidPose(visual, path);
 
+            // Keep navigation and presentation connected: the host agent drives the
+            // child Animator whenever the imported character has a valid rig/controller.
+            VillageNpcAnimationDriver animationDriver = host.GetComponent<VillageNpcAnimationDriver>();
+            if (animationDriver == null) animationDriver = Undo.AddComponent<VillageNpcAnimationDriver>(host);
+            Animator childAnimator = visual.GetComponentInChildren<Animator>(true);
+            if (childAnimator != null) animationDriver.SetAnimator(childAnimator);
+
             var placeholder = host.GetComponent<MeshRenderer>();
             if (placeholder != null) placeholder.enabled = false;
             // Keep the placeholder collider/agent/schedule components; only its visible capsule is replaced.
