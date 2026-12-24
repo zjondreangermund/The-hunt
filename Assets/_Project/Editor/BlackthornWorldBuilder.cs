@@ -264,7 +264,9 @@ namespace TheHunt.EditorTools
             b = renderers[0].bounds;
             foreach (var r in renderers.Skip(1)) b.Encapsulate(r.bounds);
             Vector3 p = root.transform.position;
-            p.y -= b.min.y;
+            Terrain terrain = UnityEngine.Object.FindFirstObjectByType<Terrain>();
+            float groundY = terrain != null ? terrain.SampleHeight(p) + terrain.transform.position.y : 0f;
+            p.y += groundY - b.min.y;
             root.transform.position = p;
         }
 
