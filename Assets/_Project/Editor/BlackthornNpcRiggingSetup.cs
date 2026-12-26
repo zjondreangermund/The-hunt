@@ -4,16 +4,16 @@ using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.Animations;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using TheHunt.AI;
 
 namespace TheHunt.EditorTools
 {
     /// <summary>
-    /// Finalizes externally auto-rigged character FBXs for Unity.
-    /// Place a skinned base FBX and separate animation FBXs in:
-    /// Assets/_Project/Art/Imported/Rigged/{CharacterName}/
-    /// Name clips with Idle and Walk/Walking to let this tool build the controller.
-    /// The source mesh must already contain a valid skeleton and skin weights.
+    /// Integrates Meshy/Mixamo rigged FBXs into existing Blackthorn NPC hosts.
+    /// The rigged character FBX supplies both the visible skinned mesh and Avatar.
+    /// The animation FBX supplies clips and must copy the character Avatar.
     /// </summary>
     public static class BlackthornNpcRiggingSetup
     {
@@ -25,32 +25,26 @@ namespace TheHunt.EditorTools
         {
             if (!AssetDatabase.IsValidFolder(Root))
             {
-                EditorUtility.DisplayDialog("NPC Rigging Setup",
-                    "Create " + Root + " and add each auto-rigged character folder first. Each folder needs a skinned base FBX plus Idle and Walk animation FBXs.", "OK");
+                EditorUtility.DisplayDialog("NPC Rigging Setup", "Rigged character folders were not found under " + Root + ".", "OK");
                 return;
             }
 
             EnsureFolder(Output);
-            int configured = 0;
-            int skipped = 0;
+            int configured = 0, skipped = 0;
             foreach (string folder in AssetDatabase.GetSubFolders(Root))
             {
                 string character = Path.GetFileName(folder);
                 string[] models = AssetDatabase.FindAssets("t:Model", new[] { folder })
                     .Select(AssetDatabase.GUIDToAssetPath)
-                    .Where(p => p.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase))
-                    .ToArray();
+                    .Where(p => p.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase)).ToArray();
 
                 string basePath = models.FirstOrDefault(p =>
-                    NameHas(Path.GetFileNameWithoutExtension(p), "rig", "base", "character", "skin"));
-                if (basePath == null)
-                    basePath = models.FirstOrDefault(p => HasSkinnedMesh(p));
-
+                    NameHas(Path.GetFileNameWithoutExtension(p), "character", "rigged", "skin", "base"));
+                if (basePath == null) basePath = models.FirstOrDefault(HasSkinnedMesh);
                 if (basePath == null)
                 {
-                    Debug.LogWarning("[THE HUNT] " + character + ": no skinned base FBX found. Skipped.");
-                    skipped++;
-                    continue;
+                    Debug.LogWarning("[THE HUNT] " + character + ": no skinned character FBX found.");
+                    skipped++; continue;
                 }
 
                 ModelImporter baseImporter = AssetImporter.GetAtPath(basePath) as ModelImporter;
@@ -68,14 +62,11 @@ namespace TheHunt.EditorTools
                     .FirstOrDefault(a => a != null && a.isValid && a.isHuman);
                 if (avatar == null)
                 {
-                    Debug.LogWarning("[THE HUNT] " + character + ": base FBX did not produce a valid Humanoid Avatar. Check the auto-rigging result.");
-                    skipped++;
-                    continue;
+                    Debug.LogWarning("[THE HUNT] " + character + ": character FBX has no valid Humanoid Avatar.");
+                    skipped++; continue;
                 }
 
-                AnimationClip idle = null;
-                AnimationClip walk = null;
-                AnimationClip run = null;
+                AnimationClip idle = null, walk = null, run = null;
                 foreach (string animationPath in models.Where(p => p != basePath))
                 {
                     ModelImporter importer = AssetImporter.GetAtPath(animationPath) as ModelImporter;
@@ -89,13 +80,9 @@ namespace TheHunt.EditorTools
                         importer.SaveAndReimport();
                     }
 
-                    // Meshy can export several named Mixamo takes into one FBX.
-                    // Select clips by their actual take names, not only by the FBX filename.
-                    var clips = AssetDatabase.LoadAllAssetsAtPath(animationPath).OfType<AnimationClip>()
-                        .Where(clip => clip != null && !clip.name.StartsWith("__preview__", StringComparison.OrdinalIgnoreCase))
-                        .ToArray();
-                    foreach (AnimationClip clip in clips)
+                    foreach (AnimationClip clip in AssetDatabase.LoadAllAssetsAtPath(animationPath).OfType<AnimationClip>())
                     {
+                        if (clip == null || clip.name.StartsWith("__preview__", StringComparison.OrdinalIgnoreCase)) continue;
                         if (idle == null && NameHas(clip.name, "idle", "breath", "standing")) idle = clip;
                         if (walk == null && NameHas(clip.name, "walk", "walking", "locomotion")) walk = clip;
                         if (run == null && NameHas(clip.name, "running", "run")) run = clip;
@@ -104,76 +91,122 @@ namespace TheHunt.EditorTools
 
                 if (idle == null || walk == null)
                 {
-                    Debug.LogWarning("[THE HUNT] " + character + ": valid rig found, but both Idle and Walk clips are required. Add animation FBXs named with Idle and Walk.");
-                    skipped++;
-                    continue;
+                    Debug.LogWarning("[THE HUNT] " + character + ": Idle and Walking clips are required. Found idle=" + (idle != null) + ", walk=" + (walk != null));
+                    skipped++; continue;
                 }
 
-                string controllerPath = Output + "/" + character + ".controller";
-                if (AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath) != null)
-                    AssetDatabase.DeleteAsset(controllerPath);
-                AnimatorController controller = AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
-                controller.AddParameter("Speed", AnimatorControllerParameterType.Float);
-                controller.AddParameter("MoveSpeed", AnimatorControllerParameterType.Float);
-                controller.AddParameter("IsMoving", AnimatorControllerParameterType.Bool);
-                AnimatorStateMachine machine = controller.layers[0].stateMachine;
-                machine.states = Array.Empty<ChildAnimatorState>();
-                AnimatorState idleState = machine.AddState("Idle");
-                idleState.motion = idle;
-                idleState.writeDefaultValues = false;
-                AnimatorState walkState = machine.AddState("Walk");
-                walkState.motion = walk;
-                walkState.writeDefaultValues = false;
-                machine.defaultState = idleState;
-
-                AnimatorStateTransition toWalk = idleState.AddTransition(walkState);
-                toWalk.hasExitTime = false;
-                toWalk.duration = 0.18f;
-                toWalk.AddCondition(AnimatorConditionMode.If, 0f, "IsMoving");
-                AnimatorStateTransition toIdle = walkState.AddTransition(idleState);
-                toIdle.hasExitTime = false;
-                toIdle.duration = 0.2f;
-                toIdle.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsMoving");
-
-                AssignController(character, controller, avatar);
+                AnimatorController controller = BuildController(character, idle, walk, run);
+                IntegrateIntoScene(character, basePath, avatar, controller);
                 configured++;
             }
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
+            EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+            if (EditorSceneManager.GetActiveScene().isDirty)
+                EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
+
             EditorUtility.DisplayDialog("NPC Rigging Setup",
-                "Controllers configured: " + configured + "\nSkipped: " + skipped +
-                "\n\nIf a character was skipped, check the Console for missing Avatar or animation clips.", "OK");
+                "Integrated characters: " + configured + "\nSkipped: " + skipped +
+                "\n\nCheck the Console for any missing Avatar or animation clips. Test in Play mode before adding more NPCs.", "OK");
         }
 
-        private static void AssignController(string character, AnimatorController controller, Avatar avatar)
+        private static AnimatorController BuildController(string character, AnimationClip idle, AnimationClip walk, AnimationClip run)
         {
-            string[] hosts = character.ToLowerInvariant().Contains("peasant")
-                ? new[] { "NPC Farmer - Placeholder" }
-                : character.ToLowerInvariant().Contains("bram") || character.ToLowerInvariant().Contains("tavern")
-                    ? new[] { "NPC Merchant - Placeholder" }
-                    : character.ToLowerInvariant().Contains("herbal") ? new[] { "NPC Herbalist - Placeholder" } : Array.Empty<string>();
+            string controllerPath = Output + "/" + character + ".controller";
+            if (AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath) != null)
+                AssetDatabase.DeleteAsset(controllerPath);
 
-            foreach (string hostName in hosts)
+            AnimatorController controller = AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
+            controller.AddParameter("Speed", AnimatorControllerParameterType.Float);
+            AnimatorStateMachine machine = controller.layers[0].stateMachine;
+            AnimatorState idleState = machine.AddState("Idle");
+            AnimatorState walkState = machine.AddState("Walk");
+            idleState.motion = idle;
+            walkState.motion = walk;
+            idleState.writeDefaultValues = false;
+            walkState.writeDefaultValues = false;
+            machine.defaultState = idleState;
+
+            AnimatorStateTransition idleToWalk = idleState.AddTransition(walkState);
+            idleToWalk.hasExitTime = false; idleToWalk.duration = 0.18f;
+            idleToWalk.AddCondition(AnimatorConditionMode.Greater, 0.12f, "Speed");
+            AnimatorStateTransition walkToIdle = walkState.AddTransition(idleState);
+            walkToIdle.hasExitTime = false; walkToIdle.duration = 0.2f;
+            walkToIdle.AddCondition(AnimatorConditionMode.Less, 0.08f, "Speed");
+
+            if (run != null)
             {
-                GameObject host = GameObject.Find(hostName);
-                if (host == null) continue;
-                Animator animator = host.GetComponentInChildren<Animator>(true);
-                if (animator == null)
-                {
-                    Debug.LogWarning("[THE HUNT] " + hostName + ": no Animator found on the imported visual.");
-                    continue;
-                }
-                Undo.RecordObject(animator, "Assign NPC Animator Controller");
-                animator.avatar = avatar;
-                animator.runtimeAnimatorController = controller;
-                animator.applyRootMotion = false;
-                EditorUtility.SetDirty(animator);
-
-                var driver = host.GetComponent<TheHunt.AI.VillageNpcAnimationDriver>();
-                if (driver == null) driver = Undo.AddComponent<TheHunt.AI.VillageNpcAnimationDriver>(host);
-                driver.SetAnimator(animator);
+                AnimatorState runState = machine.AddState("Run");
+                runState.motion = run;
+                runState.writeDefaultValues = false;
+                AnimatorStateTransition walkToRun = walkState.AddTransition(runState);
+                walkToRun.hasExitTime = false; walkToRun.duration = 0.16f;
+                walkToRun.AddCondition(AnimatorConditionMode.Greater, 0.68f, "Speed");
+                AnimatorStateTransition runToWalk = runState.AddTransition(walkState);
+                runToWalk.hasExitTime = false; runToWalk.duration = 0.18f;
+                runToWalk.AddCondition(AnimatorConditionMode.Less, 0.58f, "Speed");
+                AnimatorStateTransition runToIdle = runState.AddTransition(idleState);
+                runToIdle.hasExitTime = false; runToIdle.duration = 0.2f;
+                runToIdle.AddCondition(AnimatorConditionMode.Less, 0.08f, "Speed");
             }
+            return controller;
+        }
+
+        private static void IntegrateIntoScene(string character, string basePath, Avatar avatar, AnimatorController controller)
+        {
+            string lower = character.ToLowerInvariant();
+            string hostName = lower.Contains("peasant") ? "NPC Farmer - Placeholder" :
+                (lower.Contains("bram") || lower.Contains("tavern")) ? "NPC Merchant - Placeholder" :
+                lower.Contains("herbal") ? "NPC Herbalist - Placeholder" : null;
+            if (hostName == null) { Debug.Log("[THE HUNT] " + character + ": controller created; no matching scene NPC host."); return; }
+
+            GameObject host = GameObject.Find(hostName);
+            if (host == null) { Debug.LogWarning("[THE HUNT] Scene host not found: " + hostName); return; }
+
+            // Replace the previous static visual with the actual skinned FBX that owns this Avatar.
+            foreach (Transform child in host.transform.Cast<Transform>()
+                .Where(t => t.name == "Meshy Visual" || t.name.StartsWith("Rigged Visual", StringComparison.OrdinalIgnoreCase)).ToArray())
+                Undo.DestroyObjectImmediate(child.gameObject);
+
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(basePath);
+            if (prefab == null) { Debug.LogWarning("[THE HUNT] Could not load " + basePath); return; }
+            GameObject visual = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            if (visual == null) visual = UnityEngine.Object.Instantiate(prefab);
+            Undo.RegisterCreatedObjectUndo(visual, "Integrate rigged NPC visual");
+            visual.name = "Rigged Visual - " + character;
+            visual.transform.SetParent(host.transform, false);
+            visual.transform.localPosition = Vector3.zero;
+            visual.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            visual.transform.localScale = Vector3.one;
+
+            Animator animator = visual.GetComponentInChildren<Animator>(true);
+            if (animator == null) animator = visual.AddComponent<Animator>();
+            animator.avatar = avatar;
+            animator.runtimeAnimatorController = controller;
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+
+            FitToHeight(visual, 1.75f);
+            VillageNpcAnimationDriver driver = host.GetComponent<VillageNpcAnimationDriver>();
+            if (driver == null) driver = Undo.AddComponent<VillageNpcAnimationDriver>(host);
+            driver.SetAnimator(animator);
+            Debug.Log("[THE HUNT] " + hostName + " now uses rigged skinned visual and " + controller.name + ".");
+        }
+
+        private static void FitToHeight(GameObject target, float targetHeight)
+        {
+            Renderer[] renderers = target.GetComponentsInChildren<Renderer>(true);
+            if (renderers.Length == 0) return;
+            Bounds bounds = renderers[0].bounds;
+            foreach (Renderer renderer in renderers.Skip(1)) bounds.Encapsulate(renderer.bounds);
+            if (bounds.size.y <= 0.001f) return;
+            float factor = targetHeight / bounds.size.y;
+            target.transform.localScale *= factor;
+            renderers = target.GetComponentsInChildren<Renderer>(true);
+            bounds = renderers[0].bounds;
+            foreach (Renderer renderer in renderers.Skip(1)) bounds.Encapsulate(renderer.bounds);
+            target.transform.position += Vector3.up * (target.transform.position.y - bounds.min.y);
         }
 
         private static bool HasSkinnedMesh(string path)
