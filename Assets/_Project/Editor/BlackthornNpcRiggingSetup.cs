@@ -177,7 +177,9 @@ namespace TheHunt.EditorTools
             visual.name = "Rigged Visual - " + character;
             visual.transform.SetParent(host.transform, false);
             visual.transform.localPosition = Vector3.zero;
-            visual.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            // FBX models are already converted to Unity's Y-up coordinate system by the importer.
+            // Applying the old Meshy static-model -90 degree correction here tips the rig onto its back.
+            visual.transform.localRotation = Quaternion.identity;
             visual.transform.localScale = Vector3.one;
 
             Animator animator = visual.GetComponentInChildren<Animator>(true);
