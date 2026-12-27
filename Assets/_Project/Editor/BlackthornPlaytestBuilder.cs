@@ -7,6 +7,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Unity.AI.Navigation;
 
 namespace TheHunt.EditorTools
 {
@@ -28,6 +29,7 @@ namespace TheHunt.EditorTools
             if(old!=null)Undo.DestroyObjectImmediate(old);
             var root=new GameObject("BLACKTHORN GAMEPLAY PLAYTEST");
             var ground=Cube(root.transform,"Riverbank Playtest Ground",new Vector3(0,-.35f,0),new Vector3(110,.7f,110),new Color(.22f,.27f,.20f));
+            var navSurface=root.AddComponent<NavMeshSurface>();navSurface.collectObjects=CollectObjects.Children;navSurface.useGeometry=NavMeshCollectGeometry.PhysicsColliders;
             var water=Cube(root.transform,"Blackthorn River",new Vector3(0,-.05f,-23),new Vector3(95,.18f,12),new Color(.08f,.24f,.29f));
             BuildBoat(root.transform);
             var matchGo=new GameObject("Boat Extraction Match");matchGo.transform.SetParent(root.transform);
@@ -65,6 +67,7 @@ namespace TheHunt.EditorTools
             // Director assigns the spawned local actor to this presentation component at runtime.
             playerPresentation.AddComponent<PlaytestPresentationBinder>();
             if(Camera.main!=null){Camera.main.farClipPlane=350f;}
+            navSurface.BuildNavMesh();
             EditorSceneManager.MarkSceneDirty(UnityEngine.SceneManagement.SceneManager.GetActiveScene());
             EditorSceneManager.SaveScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene());
             AssetDatabase.SaveAssets();Selection.activeGameObject=root;
