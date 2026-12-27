@@ -22,6 +22,7 @@ namespace TheHunt.Gameplay
         [SerializeField] private KeyCode carryKey = KeyCode.G;
         [SerializeField] private KeyCode sabotageKey = KeyCode.X;
         [SerializeField] private KeyCode attackKey = KeyCode.K;
+        [SerializeField] private KeyCode hideKey = KeyCode.H;
         private readonly List<Transform> actors = new List<Transform>();
         private readonly Dictionary<int, Transform> carriedProps = new Dictionary<int, Transform>();
         private int localIndex = -1;
@@ -47,6 +48,7 @@ namespace TheHunt.Gameplay
             if (Input.GetKeyDown(carryKey)) ToggleCarry();
             if (Input.GetKeyDown(sabotageKey) && match.IsWolf(localIndex)) TrySabotage();
             if (Input.GetKeyDown(attackKey) && match.IsWolf(localIndex)) TryAttack();
+            if (Input.GetKeyDown(hideKey) && match.IsWolf(localIndex)) match.HideMaterials(localIndex, 1);
             aiThink -= Time.deltaTime;
             if (aiThink <= 0f) { aiThink = 2.0f; TickNpcIntentions(); }
             UpdateCarriedProps();
