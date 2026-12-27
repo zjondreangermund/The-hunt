@@ -28,8 +28,21 @@ namespace TheHunt.AI
                 // Wolves blend into village routines. They only sabotage when near the boat,
                 // otherwise they travel between ordinary social destinations.
                 var damaged=match.Systems.FirstOrDefault(s=>s.installedMaterials>0 && s.state!=BoatPartState.Secured);
-                if(damaged!=null && boat!=null && UnityEngine.Random.value<.28f) Move(boat.position);
-                else Wander();
+                if(damaged!=null && boat!=null && UnityEngine.Random.value<.38f)
+                {
+                    var sabotage=FindObjectsByType<BoatWorldInteractable>(FindObjectsSortMode.None).Where(x=>x.name.StartsWith("Sabotage")).OrderBy(x=>Vector3.Distance(transform.position,x.transform.position)).FirstOrDefault();
+                    if(sabotage!=null)
+                    {
+                        Move(sabotage.transform.position);
+                        if(Vector3.Distance(transform.position,sabotage.transform.position)<2.8f) sabotage.Interact(index);
+                    }
+                    else Move(boat.position);
+                }
+                else
+                {
+                    if(match.GetMaterialCount(index)>0 && UnityEngine.Random.value<.2f) match.HideMaterials(index,1);
+                    Wander();
+                }
                 return;
             }
             if(match.GetMaterialCount(index)<2 && UnityEngine.Random.value<.62f)
@@ -39,7 +52,20 @@ namespace TheHunt.AI
                     .OrderBy(x=>Vector3.Distance(transform.position,x.transform.position)).FirstOrDefault();
                 if(pickup!=null){Move(pickup.transform.position);if(Vector3.Distance(transform.position,pickup.transform.position)<2.1f)pickup.Interact(index);}
             }
-            else if(boat!=null && UnityEngine.Random.value<.65f) Move(boat.position);
+            else if(boat!=null && UnityEngine.Random.value<.65f)
+            {
+                Move(boat.position);
+                if(Vector3.Distance(transform.position,boat.position)<3.5f)
+                {
+                    var install=FindObjectsByType<BoatWorldInteractable>(FindObjectsSortMode.None).Where(x=>x.name.StartsWith("Repair Install")).OrderBy(x=>Vector3.Distance(transform.position,x.transform.position)).FirstOrDefault();
+                    if(install!=null && Vector3.Distance(transform.position,install.transform.position)<3f) install.Interact(index);
+                    else
+                    {
+                        var secure=FindObjectsByType<BoatWorldInteractable>(FindObjectsSortMode.None).Where(x=>x.name.StartsWith("Repair Secure")).OrderBy(x=>Vector3.Distance(transform.position,x.transform.position)).FirstOrDefault();
+                        if(secure!=null && Vector3.Distance(transform.position,secure.transform.position)<3f) secure.Interact(index);
+                    }
+                }
+            }
             else Wander();
         }
         private void Wander()
