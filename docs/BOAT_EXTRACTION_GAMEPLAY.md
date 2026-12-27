@@ -30,3 +30,20 @@ The map is a static field sketch and deliberately does not reveal live player po
 
 ## Validation
 Committed source only. Unity compile, scene wiring, multiplayer replication, animation and in-game visual testing have not been performed in this environment.
+
+
+## Full local playtest scene
+Run `THE HUNT > Build Playable Villagers` first, then `THE HUNT > 8 - Build Full Gameplay Playtest`. This adds a dedicated riverbank test arena, a prototype riverboat with five live repair-state markers, material caches, repair/secure/sabotage stations, a clue, eight participants (one local player and seven AI villagers), a baked NavMesh, a journal HUD and a wristwatch binder. It is intended to be run in the active Blackthorn scene and saved by the builder.
+
+### Playtest controls
+- WASD: move; Left Shift: run.
+- E: interact with the nearest pickup, repair point, secure point, sabotage point or clue.
+- G: show/carry or drop a visible supply bundle; dropped bundles can be collected with E.
+- TAB: open the watch map; J: open the field journal; ESC: close.
+- X: sabotage when assigned a wolf role (near a sabotage marker).
+- H: hide one carried inventory material when assigned a wolf role.
+- K: attempt a close-range elimination when assigned a wolf role.
+
+The seven local AI villagers use the imported villager prefab, NavMesh movement, routine destinations, repair/pickup behaviours and hidden wolf sabotage decisions. Their roles are not shown to the player. This is intentionally a local prototype: AI decisions are simple and deterministic enough to test, not production-grade social deception. The physical boat is a visual test stand made from Unity primitives until a dedicated Meshy boat asset is imported. The watch is a wrist-mounted brass prototype; the book/map UI is a functional UI Toolkit presentation, not a final hand-animated cinematic sequence.
+
+The scene builder needs the generated playable prefab at `Assets/_Project/Generated/PlayableVillagers/Curly_Daydreamer_Playable.prefab`; the imported FBX and generated prefab remain local to the Unity project and are not stored in this repository.
