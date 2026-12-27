@@ -177,8 +177,8 @@ namespace TheHunt.Gameplay
         public void ResumeAfterMeeting(){if(phase==HuntMatchPhase.EmergencyMeeting)phase=BoatReady?HuntMatchPhase.Extraction:HuntMatchPhase.Active;}
         private void CheckWolfParity()
         {
-            int wolves=participants.Count((p,i)=>p.isAlive && IsWolf(i));
-            int villagers=participants.Count((p,i)=>p.isAlive && !IsWolf(i));
+            int wolves=participants.Where((p,i)=>p.isAlive && IsWolf(i)).Count();
+            int villagers=participants.Where((p,i)=>p.isAlive && !IsWolf(i)).Count();
             if(wolves==0)End(HuntWinSide.Villagers,"The werewolves have been eliminated.");
             else if(wolves>=villagers)End(HuntWinSide.Wolves,"The werewolves have taken control of Blackthorn.");
         }
