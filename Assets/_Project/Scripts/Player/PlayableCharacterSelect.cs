@@ -26,6 +26,9 @@ namespace TheHunt.Player
 
         private void Start()
         {
+            // Keep the pointer available while the runtime UI is asking for a character.
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
             BuildInterface();
             if (!showSelectionOnStart && roster != null && roster.characters.Count > 0)
                 ChooseCharacter(0);
@@ -35,10 +38,18 @@ namespace TheHunt.Player
         {
             root = document.rootVisualElement;
             root.Clear();
+            root.pickingMode = PickingMode.Position;
+            root.style.width = Length.Percent(100);
+            root.style.height = Length.Percent(100);
             root.style.flexGrow = 1;
             root.style.justifyContent = Justify.Center;
             root.style.alignItems = Align.Center;
             root.style.backgroundColor = new Color(0.025f, 0.035f, 0.045f, 0.92f);
+            root.RegisterCallback<GeometryChangedEvent>(_ =>
+            {
+                // Keep the selection panel comfortably readable across window sizes.
+                panel.style.maxWidth = Mathf.Min(root.resolvedStyle.width * 0.92f, 1100f);
+            });
 
             var panel = new VisualElement();
             panel.style.width = new Length(78, LengthUnit.Percent);
@@ -165,11 +176,15 @@ namespace TheHunt.Player
             }
             if (cameraFollow != null) cameraFollow.SetTarget(activePlayer.transform);
             root.style.display = DisplayStyle.None;
+            Cursor.visible = false;
+            Cursor.lockState = CursorLockMode.None;
         }
 
         public void ReturnToCharacterSelect()
         {
             if (activePlayer != null) Destroy(activePlayer);
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
             root.style.display = DisplayStyle.Flex;
         }
     }
