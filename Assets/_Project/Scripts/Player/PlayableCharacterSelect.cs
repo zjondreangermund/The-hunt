@@ -107,7 +107,7 @@ namespace TheHunt.Player
 
                 if (entry.portrait != null)
                 {
-                    var portrait = new Image { image = entry.portrait };
+                    var portrait = new Image { image = entry.portrait.texture };
                     portrait.scaleMode = ScaleMode.ScaleToFit;
                     portrait.style.height = 150;
                     portrait.style.alignSelf = Align.Stretch;
