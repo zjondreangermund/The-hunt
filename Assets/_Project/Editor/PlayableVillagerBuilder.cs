@@ -101,6 +101,31 @@ namespace TheHunt.Editor
                 "Created " + roster.characters.Count + " character prefabs and added the selection screen to the active scene. Save the scene, then press Play.", "OK");
         }
 
+        private static void FitVisualToGroundedCharacter(Transform characterRoot, Transform visualRoot, float targetHeight)
+        {
+            var renderers = visualRoot.GetComponentsInChildren<Renderer>(true);
+            if (renderers.Length == 0)
+            {
+                Debug.LogWarning("THE HUNT: No renderers found while fitting " + visualRoot.name + ".");
+                return;
+            }
+
+            Bounds bounds = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+            if (bounds.size.y <= 0.001f) return;
+
+            float scale = targetHeight / bounds.size.y;
+            visualRoot.localScale *= scale;
+
+            renderers = visualRoot.GetComponentsInChildren<Renderer>(true);
+            bounds = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+
+            // Move the visual mesh so the lowest visible point rests on the character root's ground plane.
+            Vector3 localMinimum = characterRoot.InverseTransformPoint(bounds.min);
+            visualRoot.localPosition += Vector3.up * -localMinimum.y;
+        }
+
         private static AnimatorController BuildAnimatorController(string path, AnimationClip[] clips)
         {
             var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(path);
