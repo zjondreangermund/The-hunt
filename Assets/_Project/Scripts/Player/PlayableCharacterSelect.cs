@@ -16,6 +16,8 @@ namespace TheHunt.Player
         private VisualElement root;
         private GameObject activePlayer;
         private GameObject mouseLockObject;
+        private GameObject cinematicCameraRig;
+        private GameObject cameraLoopObject;
 
         private void Awake()
         {
@@ -32,6 +34,8 @@ namespace TheHunt.Player
             UnityEngine.Cursor.visible = true;
             mouseLockObject = GameObject.Find("MouseLock");
             if (mouseLockObject != null) mouseLockObject.SetActive(false);
+            cinematicCameraRig = GameObject.Find("FlyingRigidBodyFPSController");
+            cameraLoopObject = GameObject.Find("CameraLoop");
             BuildInterface();
             if (!showSelectionOnStart && roster != null && roster.characters.Count > 0)
                 ChooseCharacter(0);
@@ -215,13 +219,32 @@ var panel = new VisualElement();
                 var controller = activePlayer.GetComponent<ThirdPersonPlayerController>();
                 if (controller != null) controller.SetCamera(gameplayCamera.transform);
             }
-            if (cameraFollow != null) cameraFollow.SetTarget(activePlayer.transform);
+            // Stop the imported Viking Village fly-around camera before taking over the view.
+            DisableCameraRig(cinematicCameraRig);
+            DisableCameraRig(cameraLoopObject);
+            if (gameplayCamera != null) gameplayCamera.enabled = true;
+            if (cameraFollow != null)
+            {
+                cameraFollow.enabled = true;
+                cameraFollow.SetTarget(activePlayer.transform);
+            }
             root.style.display = DisplayStyle.None;
             if (mouseLockObject != null) mouseLockObject.SetActive(true);
             UnityEngine.Cursor.visible = false;
             UnityEngine.Cursor.lockState = CursorLockMode.None;
         }
 
+
+        private static void DisableCameraRig(GameObject rig)
+        {
+            if (rig == null) return;
+            foreach (var behaviour in rig.GetComponentsInChildren<Behaviour>(true))
+            {
+                if (behaviour == null || behaviour is Camera || behaviour is AudioListener || behaviour is ThirdPersonCameraFollow)
+                    continue;
+                behaviour.enabled = false;
+            }
+        }
 
         private static Vector3 FindSafeGroundPosition(Vector3 requested)
         {
