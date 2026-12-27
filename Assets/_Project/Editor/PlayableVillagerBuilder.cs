@@ -68,6 +68,7 @@ namespace TheHunt.Editor
                 var visual = (GameObject)PrefabUtility.InstantiatePrefab(model);
                 visual.name = "Visual";
                 visual.transform.SetParent(root.transform, false);
+                FitVisualToGroundedCharacter(root.transform, visual.transform, 1.75f);
 
                 var animator = visual.GetComponentInChildren<Animator>(true);
                 if (animator == null) animator = visual.AddComponent<Animator>();
@@ -106,6 +107,9 @@ namespace TheHunt.Editor
             if (controller == null) controller = AnimatorController.CreateAnimatorControllerAtPath(path);
             controller.parameters = new AnimatorControllerParameter[0];
             controller.AddParameter("Speed", AnimatorControllerParameterType.Float);
+            var layers = controller.layers;
+            layers[0].iKPass = true;
+            controller.layers = layers;
 
             var machine = controller.layers[0].stateMachine;
             machine.states = new ChildAnimatorState[0];
