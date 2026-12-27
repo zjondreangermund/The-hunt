@@ -14,7 +14,7 @@ Each system must be installed and then secured. Wolves may remove one installed 
 ## Rules implementation
 BoatExtractionMatch stores match phases, roles, inventory, boat repair state, sabotage, evidence discovery, meetings, voting, escape and win conditions. State-changing methods are designed to be called by the host/server only when multiplayer networking is integrated. Werewolves can collect materials as cover, sabotage installed parts and hide carried materials.
 
-World pickups, carry animations, station prompts, networking replication, cooldowns and visible boat damage still need scene integration.
+BoatWorldInteractable is the reusable scene component for material pickups, installing and securing systems, wolf sabotage, evidence inspection and the escape zone. Assign its match reference and interaction type in the Inspector. World pickup meshes, carry animations, contextual interaction prompts, networking replication, cooldowns and visible boat damage still need scene integration.
 
 ## Immersive journal and watch
 Attach FieldJournalUI and UIDocument to a HUD object. Assign the BoatExtractionMatch reference and local participant index. Assign a PanelSettings asset to UIDocument. J opens the worn field journal, TAB opens the pocket-map page, ESC closes it. The book includes objectives, a landmark map, public clues and role/survival notes.
