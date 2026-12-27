@@ -65,9 +65,35 @@ namespace TheHunt.Editor
                     modelImporter.animationType = ModelImporterAnimationType.Human;
                     modelImporter.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
                     modelImporter.optimizeGameObjects = false;
+                }
+
+                // Locomotion clips must loop. Without Loop Time, imported walk/run
+                // animations play once (often only a couple of steps) while the
+                // CharacterController continues moving, which looks like skating.
+                ModelImporterClipAnimation[] clipSettings = modelImporter.clipAnimations;
+                if (clipSettings == null || clipSettings.Length == 0)
+                    clipSettings = modelImporter.defaultClipAnimations;
+
+                bool changedLoopSettings = false;
+                foreach (var clip in clipSettings)
+                {
+                    string clipName = clip.name.ToLowerInvariant();
+                    bool locomotion = clipName.Contains("walk") || clipName.Contains("run") ||
+                                      clipName.Contains("sprint") || clipName.Contains("jog");
+                    if (locomotion && (!clip.loopTime || !clip.loopPose))
+                    {
+                        clip.loopTime = true;
+                        clip.loopPose = true;
+                        changedLoopSettings = true;
+                    }
+                }
+
+                if (changedLoopSettings || modelImporter.importSettingsMissing)
+                {
+                    modelImporter.clipAnimations = clipSettings;
                     modelImporter.SaveAndReimport();
                     Debug.Log("THE HUNT: Reimported " + Path.GetFileName(match) +
-                        " as Humanoid and requested Avatar generation. Check the FBX Rig tab if mapping is invalid.");
+                        " with looping locomotion clips and Humanoid Avatar generation. Check the FBX Rig tab if mapping is invalid.");
                 }
 
                 var model = AssetDatabase.LoadAssetAtPath<GameObject>(match);
