@@ -30,6 +30,7 @@ namespace TheHunt.Gameplay
         public BoatExtractionMatch Match => match;
         public int LocalIndex => localIndex;
         public Transform GetLocalActor() => actors.Count > 0 ? actors[0] : null;
+        public Transform GetLocalActor() => actors.Count > 0 ? actors[0] : null;
 
         private void Start()
         {
