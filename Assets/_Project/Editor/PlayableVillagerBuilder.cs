@@ -1,6 +1,5 @@
 #if UNITY_EDITOR
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using TheHunt.Player;
@@ -25,8 +24,7 @@ namespace TheHunt.Editor
         {
             if (!AssetDatabase.IsValidFolder(SourceFolder))
             {
-                EditorUtility.DisplayDialog("Villager models not found",
-                    "Import the five FBX files into " + SourceFolder + " first.", "OK");
+                EditorUtility.DisplayDialog("Villager models not found", "Import the five FBX files into " + SourceFolder + " first.", "OK");
                 return;
             }
 
@@ -40,16 +38,16 @@ namespace TheHunt.Editor
             }
             roster.characters.Clear();
 
+            string[] modelPaths = AssetDatabase.FindAssets("t:Model", new[] { SourceFolder })
+                .Select(AssetDatabase.GUIDToAssetPath).ToArray();
+
             for (int i = 0; i < FileKeys.Length; i++)
             {
-                string[] guids = AssetDatabase.FindAssets("t:Model", new[] { SourceFolder });
-                string match = guids.Select(AssetDatabase.GUIDToAssetPath)
-                    .FirstOrDefault(p => Path.GetFileName(p).IndexOf(FileKeys[i], StringComparison.OrdinalIgnoreCase) >= 0
-                        && Path.GetFileName(p).IndexOf("animated", StringComparison.OrdinalIgnoreCase) >= 0);
-
+                string match = modelPaths.FirstOrDefault(p =>
+                    Path.GetFileName(p).IndexOf(FileKeys[i], StringComparison.OrdinalIgnoreCase) >= 0 &&
+                    Path.GetFileName(p).IndexOf("animated", StringComparison.OrdinalIgnoreCase) >= 0);
                 if (string.IsNullOrEmpty(match))
-                    match = guids.Select(AssetDatabase.GUIDToAssetPath)
-                        .FirstOrDefault(p => Path.GetFileName(p).IndexOf(FileKeys[i], StringComparison.OrdinalIgnoreCase) >= 0);
+                    match = modelPaths.FirstOrDefault(p => Path.GetFileName(p).IndexOf(FileKeys[i], StringComparison.OrdinalIgnoreCase) >= 0);
 
                 if (string.IsNullOrEmpty(match))
                 {
@@ -60,6 +58,12 @@ namespace TheHunt.Editor
                 var model = AssetDatabase.LoadAssetAtPath<GameObject>(match);
                 if (model == null) continue;
 
+                var clips = AssetDatabase.LoadAllAssetsAtPath(match).OfType<AnimationClip>()
+                    .Where(c => !c.name.StartsWith("__preview__", StringComparison.OrdinalIgnoreCase))
+                    .ToArray();
+                string controllerPath = OutputFolder + "/" + FileKeys[i] + "_Animator.controller";
+                var animatorController = BuildAnimatorController(controllerPath, clips);
+
                 var root = new GameObject(CharacterNames[i].Replace(" ", ""));
                 var visual = (GameObject)PrefabUtility.InstantiatePrefab(model);
                 visual.name = "Visual";
@@ -67,6 +71,7 @@ namespace TheHunt.Editor
 
                 var animator = visual.GetComponentInChildren<Animator>(true);
                 if (animator == null) animator = visual.AddComponent<Animator>();
+                animator.runtimeAnimatorController = animatorController;
                 animator.applyRootMotion = false;
 
                 var capsule = root.AddComponent<CharacterController>();
@@ -90,9 +95,54 @@ namespace TheHunt.Editor
             EditorUtility.SetDirty(roster);
             AssetDatabase.SaveAssets();
             SetupScene(roster);
-            Debug.Log("THE HUNT: Built " + roster.characters.Count + " playable villager prefabs. Review their imported rigs and animation clips before testing.");
+            Debug.Log("THE HUNT: Built " + roster.characters.Count + " playable villagers. Check the console for any missing FBX or animation warnings.");
             EditorUtility.DisplayDialog("Playable villagers created",
-                "Created " + roster.characters.Count + " character prefabs and the selection screen in the active scene. Save the scene, then press Play.", "OK");
+                "Created " + roster.characters.Count + " character prefabs and added the selection screen to the active scene. Save the scene, then press Play.", "OK");
+        }
+
+        private static AnimatorController BuildAnimatorController(string path, AnimationClip[] clips)
+        {
+            var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(path);
+            if (controller == null) controller = AnimatorController.CreateAnimatorControllerAtPath(path);
+            controller.parameters = new AnimatorControllerParameter[0];
+            controller.AddParameter("Speed", AnimatorControllerParameterType.Float);
+
+            var machine = controller.layers[0].stateMachine;
+            machine.states = new ChildAnimatorState[0];
+            var state = machine.AddState("Locomotion");
+            state.writeDefaultValues = true;
+
+            if (clips.Length == 0)
+            {
+                Debug.LogWarning("THE HUNT: No animation clips were embedded in " + path + ". The character will need animation clips before it can animate.");
+                return controller;
+            }
+
+            AnimationClip idle = FindClip(clips, "idle", "stand") ?? clips[0];
+            AnimationClip walk = FindClip(clips, "walk", "move") ?? idle;
+            AnimationClip run = FindClip(clips, "run", "sprint") ?? walk;
+
+            var blend = new BlendTree
+            {
+                name = "Villager Locomotion",
+                blendType = BlendTreeType.Simple1D,
+                blendParameter = "Speed",
+                useAutomaticThresholds = false
+            };
+            blend.AddChild(idle, 0f);
+            if (walk != idle) blend.AddChild(walk, 0.5f);
+            if (run != walk) blend.AddChild(run, 1f);
+            AssetDatabase.AddObjectToAsset(blend, controller);
+            state.motion = blend;
+            EditorUtility.SetDirty(controller);
+            return controller;
+        }
+
+        private static AnimationClip FindClip(AnimationClip[] clips, string first, string second)
+        {
+            return clips.FirstOrDefault(c =>
+                c.name.IndexOf(first, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                c.name.IndexOf(second, StringComparison.OrdinalIgnoreCase) >= 0);
         }
 
         private static void SetupScene(PlayableCharacterRoster roster)
@@ -114,21 +164,24 @@ namespace TheHunt.Editor
 
             var select = host.GetComponent<PlayableCharacterSelect>();
             if (select == null) select = host.AddComponent<PlayableCharacterSelect>();
+            var camera = Camera.main;
+            if (camera != null)
+            {
+                var follow = camera.GetComponent<ThirdPersonCameraFollow>();
+                if (follow == null) follow = camera.gameObject.AddComponent<ThirdPersonCameraFollow>();
+                var cameraSerialized = new SerializedObject(follow);
+                cameraSerialized.FindProperty("target").objectReferenceValue = null;
+                cameraSerialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+
             var so = new SerializedObject(select);
             so.FindProperty("roster").objectReferenceValue = roster;
-            var camera = Camera.main;
             so.FindProperty("gameplayCamera").objectReferenceValue = camera;
-            if (camera != null)
-                so.FindProperty("cameraFollow").objectReferenceValue = camera.GetComponent<TheHunt.Player.ThirdPersonCameraFollow>();
-            so.ApplyModifiedPropertiesWithoutUndo();
-
+            so.FindProperty("cameraFollow").objectReferenceValue = camera != null ? camera.GetComponent<ThirdPersonCameraFollow>() : null;
             var spawn = GameObject.Find("PlayerSpawnPoint");
-            if (spawn == null)
-            {
-                spawn = new GameObject("PlayerSpawnPoint");
-                if (camera != null) spawn.transform.position = camera.transform.position + camera.transform.forward * 3f;
-            }
-            so = new SerializedObject(select);
+            if (spawn == null) spawn = new GameObject("PlayerSpawnPoint");
+            if (camera != null && spawn.transform.position == Vector3.zero)
+                spawn.transform.position = camera.transform.position + camera.transform.forward * 3f;
             so.FindProperty("spawnPoint").objectReferenceValue = spawn.transform;
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorSceneManager.MarkSceneDirty(scene);
