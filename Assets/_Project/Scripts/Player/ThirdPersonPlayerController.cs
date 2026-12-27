@@ -7,6 +7,7 @@ namespace TheHunt.Player
     {
         [Header("References")]
         [SerializeField] private Transform cameraTransform;
+        [SerializeField] private Animator characterAnimator;
 
         [Header("Movement")]
         [SerializeField] private float walkSpeed = 2.4f;
@@ -17,12 +18,15 @@ namespace TheHunt.Player
 
         private CharacterController controller;
         private Vector3 verticalVelocity;
+        private int speedId;
 
         private void Awake()
         {
             controller = GetComponent<CharacterController>();
             if (cameraTransform == null && Camera.main != null)
                 cameraTransform = Camera.main.transform;
+            if (characterAnimator == null) characterAnimator = GetComponentInChildren<Animator>(true);
+            speedId = Animator.StringToHash("Speed");
         }
 
         private void Update()
@@ -55,6 +59,9 @@ namespace TheHunt.Player
             verticalVelocity.y += gravity * Time.deltaTime;
             Vector3 velocity = move * speed + verticalVelocity;
             controller.Move(velocity * Time.deltaTime);
+
+            if (characterAnimator != null && characterAnimator.isActiveAndEnabled)
+                characterAnimator.SetFloat(speedId, move.magnitude * (running ? 1f : 0.5f), 0.12f, Time.deltaTime);
         }
 
         public void SetCamera(Transform target) => cameraTransform = target;
