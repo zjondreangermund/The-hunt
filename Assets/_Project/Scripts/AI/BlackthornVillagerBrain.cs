@@ -15,11 +15,14 @@ namespace TheHunt.AI
         private Transform[] routines;
         private Transform boat;
         private NavMeshAgent agent;
+        private Animator animator;
+        private int speedId;
         private float nextAction;
         private bool carrying;
-        private void Awake(){agent=GetComponent<NavMeshAgent>();}
+        private void Awake(){agent=GetComponent<NavMeshAgent>();animator=GetComponentInChildren<Animator>(true);speedId=Animator.StringToHash("Speed");}
         public void Configure(BoatExtractionMatch state,int participantIndex,Transform[] destinations,Transform boatLanding)
         {match=state;index=participantIndex;routines=destinations;boat=boatLanding;nextAction=UnityEngine.Random.Range(.5f,3f);}
+        private void Update(){if(animator!=null&&agent!=null&&animator.isActiveAndEnabled)animator.SetFloat(speedId,agent.velocity.magnitude/2.1f,0.15f,Time.deltaTime);}
         public void Think()
         {
             if(match==null||!match.IsAlive(index)||routines==null||routines.Length==0)return;
@@ -27,7 +30,7 @@ namespace TheHunt.AI
             {
                 // Wolves blend into village routines. They only sabotage when near the boat,
                 // otherwise they travel between ordinary social destinations.
-                var damaged=match.Systems.FirstOrDefault(s=>s.installedMaterials>0 && s.state!=BoatPartState.Secured);
+                var damaged=match.Systems.FirstOrDefault(s=>s.installedMaterials>0);
                 if(damaged!=null && boat!=null && UnityEngine.Random.value<.38f)
                 {
                     var sabotage=FindObjectsByType<BoatWorldInteractable>(FindObjectsSortMode.None).Where(x=>x.name.StartsWith("Sabotage")).OrderBy(x=>Vector3.Distance(transform.position,x.transform.position)).FirstOrDefault();
