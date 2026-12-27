@@ -160,9 +160,35 @@ var panel = new VisualElement();
             if (entry.prefab == null) return;
 
             if (activePlayer != null) Destroy(activePlayer);
-            Vector3 position = spawnPoint != null ? spawnPoint.position : transform.position;
-            Quaternion rotation = spawnPoint != null ? spawnPoint.rotation : transform.rotation;
+            Vector3 requestedPosition = spawnPoint != null ? spawnPoint.position : transform.position;
+            Vector3 position = FindSafeGroundPosition(requestedPosition);
+            Quaternion rotation = spawnPoint != null
+                ? Quaternion.Euler(0f, spawnPoint.eulerAngles.y, 0f)
+                : Quaternion.identity;
             activePlayer = Instantiate(entry.prefab, position, rotation);
+
+            var characterController = activePlayer.GetComponent<CharacterController>();
+            if (characterController != null)
+            {
+                characterController.enabled = false;
+                activePlayer.transform.position += Vector3.up * 0.04f;
+                characterController.enabled = true;
+            }
+
+            var animator = activePlayer.GetComponentInChildren<Animator>(true);
+            if (animator != null)
+            {
+                animator.applyRootMotion = false;
+                animator.Rebind();
+                animator.Update(0f);
+                if (animator.runtimeAnimatorController == null)
+                    Debug.LogError("THE HUNT: Selected villager has no Animator Controller. Rebuild Playable Villagers and check the FBX animation import settings.");
+            }
+            else
+            {
+                Debug.LogError("THE HUNT: Selected villager prefab has no Animator component.");
+            }
+
             if (gameplayCamera != null)
             {
                 var controller = activePlayer.GetComponent<ThirdPersonPlayerController>();
@@ -172,6 +198,46 @@ var panel = new VisualElement();
             root.style.display = DisplayStyle.None;
             UnityEngine.Cursor.visible = false;
             UnityEngine.Cursor.lockState = CursorLockMode.None;
+        }
+
+
+        private static Vector3 FindSafeGroundPosition(Vector3 requested)
+        {
+            Vector3[] offsets =
+            {
+                Vector3.zero,
+                Vector3.forward * 2.5f,
+                Vector3.back * 2.5f,
+                Vector3.right * 2.5f,
+                Vector3.left * 2.5f,
+                (Vector3.forward + Vector3.right).normalized * 3.5f,
+                (Vector3.forward + Vector3.left).normalized * 3.5f,
+                (Vector3.back + Vector3.right).normalized * 3.5f,
+                (Vector3.back + Vector3.left).normalized * 3.5f
+            };
+
+            foreach (Vector3 offset in offsets)
+            {
+                Vector3 probe = requested + offset + Vector3.up * 8f;
+                if (!Physics.Raycast(probe, Vector3.down, out RaycastHit hit, 18f,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                    continue;
+
+                if (Vector3.Dot(hit.normal, Vector3.up) < 0.65f)
+                    continue;
+
+                Vector3 candidate = hit.point + Vector3.up * 0.08f;
+                Vector3 bottom = candidate + Vector3.up * 0.35f;
+                Vector3 top = candidate + Vector3.up * 1.55f;
+                if (Physics.CheckCapsule(bottom, top, 0.28f,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                    continue;
+
+                return candidate;
+            }
+
+            Debug.LogWarning("THE HUNT: Could not find a clear ground spawn near PlayerSpawnPoint. Using requested position.");
+            return requested + Vector3.up * 0.15f;
         }
 
         public void ReturnToCharacterSelect()
