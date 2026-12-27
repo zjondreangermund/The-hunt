@@ -109,6 +109,9 @@ namespace TheHunt.Gameplay
                 dropped.SetParent(null, true);
                 dropped.position = transform.position + transform.forward * 1.1f + Vector3.up * 0.25f;
                 var collider = dropped.GetComponent<Collider>(); if (collider != null) collider.enabled = true;
+                var pickup = dropped.gameObject.GetComponent<BoatWorldInteractable>();
+                if (pickup == null) pickup = dropped.gameObject.AddComponent<BoatWorldInteractable>();
+                pickup.Configure(match, BoatInteractionType.MaterialPickup, BoatSystem.Hull, 1);
                 return;
             }
             Transform hand = FindHand(actors[localIndex]);
