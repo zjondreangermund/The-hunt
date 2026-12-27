@@ -68,6 +68,7 @@ namespace TheHunt.Gameplay
                 var npc = Instantiate(villagerPrefab, SpawnPosition(i + 1), Quaternion.identity);
                 npc.name = "Blackthorn Villager " + (i + 1);
                 var cc = npc.GetComponent<CharacterController>(); if (cc != null) cc.enabled = false;
+                var playerController = npc.GetComponent<ThirdPersonPlayerController>(); if (playerController != null) Destroy(playerController);
                 var agent = npc.GetComponent<NavMeshAgent>(); if (agent == null) agent = npc.AddComponent<NavMeshAgent>();
                 agent.speed = UnityEngine.Random.Range(1.4f, 2.1f); agent.angularSpeed = 240f; agent.acceleration = 7f;
                 agent.radius = 0.3f; agent.height = 1.75f; agent.stoppingDistance = 0.8f;
