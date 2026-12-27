@@ -105,7 +105,11 @@ namespace TheHunt.Gameplay
         {
             if (carriedProps.ContainsKey(localIndex))
             {
-                Destroy(carriedProps[localIndex].gameObject); carriedProps.Remove(localIndex); return;
+                Transform dropped = carriedProps[localIndex]; carriedProps.Remove(localIndex);
+                dropped.SetParent(null, true);
+                dropped.position = transform.position + transform.forward * 1.1f + Vector3.up * 0.25f;
+                var collider = dropped.GetComponent<Collider>(); if (collider != null) collider.enabled = true;
+                return;
             }
             Transform hand = FindHand(actors[localIndex]);
             if (hand == null) hand = actors[localIndex];
