@@ -15,6 +15,9 @@ namespace TheHunt.Gameplay
         [SerializeField] private bool oneUse = true;
         private bool consumed;
 
+        public void Configure(BoatExtractionMatch state, BoatInteractionType type, BoatSystem targetSystem = BoatSystem.Hull, int amount = 1, int clueIndex = -1)
+        { match = state; interaction = type; boatSystem = targetSystem; materialAmount = Mathf.Max(1, amount); evidenceIndex = clueIndex; }
+
         public bool Interact(int participantIndex)
         {
             if (match == null || consumed || !match.IsAlive(participantIndex)) return false;
