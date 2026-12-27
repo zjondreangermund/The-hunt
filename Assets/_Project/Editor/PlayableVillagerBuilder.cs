@@ -55,6 +55,21 @@ namespace TheHunt.Editor
                     continue;
                 }
 
+                // Meshy character FBXs were imported without an Avatar. Generate a Humanoid
+                // Avatar from the model before creating the runtime Animator Controller.
+                var modelImporter = AssetImporter.GetAtPath(match) as ModelImporter;
+                if (modelImporter != null &&
+                    (modelImporter.animationType != ModelImporterAnimationType.Human ||
+                     modelImporter.avatarSetup != ModelImporterAvatarSetup.CreateFromThisModel))
+                {
+                    modelImporter.animationType = ModelImporterAnimationType.Human;
+                    modelImporter.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+                    modelImporter.optimizeGameObjects = false;
+                    modelImporter.SaveAndReimport();
+                    Debug.Log("THE HUNT: Reimported " + Path.GetFileName(match) +
+                        " as Humanoid and requested Avatar generation. Check the FBX Rig tab if mapping is invalid.");
+                }
+
                 var model = AssetDatabase.LoadAssetAtPath<GameObject>(match);
                 if (model == null) continue;
 
@@ -160,9 +175,9 @@ namespace TheHunt.Editor
             Debug.Log("THE HUNT: Animation clips for " + Path.GetFileName(path) + ": " +
                 string.Join(", ", clips.Select(c => c.name)));
 
-            AnimationClip idle = FindClip(clips, "idle", "stand") ?? clips[0];
-            AnimationClip walk = FindClip(clips, "walk", "move") ?? idle;
-            AnimationClip run = FindClip(clips, "run", "sprint") ?? walk;
+            AnimationClip idle = FindLocomotionClip(clips, "idle", "stand") ?? clips[0];
+            AnimationClip walk = FindLocomotionClip(clips, "walking", "walk", "move") ?? idle;
+            AnimationClip run = FindLocomotionClip(clips, "running", "run_fast", "sprint", "run") ?? walk;
 
             if (walk == idle || run == walk)
                 Debug.LogWarning("THE HUNT: " + Path.GetFileName(path) +
@@ -184,11 +199,20 @@ namespace TheHunt.Editor
             return controller;
         }
 
-        private static AnimationClip FindClip(AnimationClip[] clips, string first, string second)
+        private static AnimationClip FindLocomotionClip(AnimationClip[] clips, params string[] terms)
         {
-            return clips.FirstOrDefault(c =>
-                c.name.IndexOf(first, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                c.name.IndexOf(second, StringComparison.OrdinalIgnoreCase) >= 0);
+            return clips
+                .Where(c => terms.Any(term => c.name.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0))
+                .OrderBy(c =>
+                {
+                    string n = c.name.ToLowerInvariant();
+                    int penalty = 0;
+                    if (n.Contains("turn")) penalty += 100;
+                    if (n.Contains("backward")) penalty += 80;
+                    if (n.Contains("crouch")) penalty += 50;
+                    return penalty;
+                })
+                .FirstOrDefault();
         }
 
         private static void SetupScene(PlayableCharacterRoster roster)
