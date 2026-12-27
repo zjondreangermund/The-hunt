@@ -15,6 +15,7 @@ namespace TheHunt.Player
         private UIDocument document;
         private VisualElement root;
         private GameObject activePlayer;
+        private GameObject mouseLockObject;
 
         private void Awake()
         {
@@ -29,9 +30,23 @@ namespace TheHunt.Player
             // Keep the pointer available while the runtime UI is asking for a character.
             UnityEngine.Cursor.lockState = CursorLockMode.None;
             UnityEngine.Cursor.visible = true;
+            mouseLockObject = GameObject.Find("MouseLock");
+            if (mouseLockObject != null) mouseLockObject.SetActive(false);
             BuildInterface();
             if (!showSelectionOnStart && roster != null && roster.characters.Count > 0)
                 ChooseCharacter(0);
+        }
+
+        private void LateUpdate()
+        {
+            // A scene-level MouseLock script can re-lock the pointer after Start.
+            if (root != null && root.style.display != DisplayStyle.None)
+            {
+                if (UnityEngine.Cursor.lockState != CursorLockMode.None)
+                    UnityEngine.Cursor.lockState = CursorLockMode.None;
+                if (!UnityEngine.Cursor.visible)
+                    UnityEngine.Cursor.visible = true;
+            }
         }
 
         private void BuildInterface()
@@ -57,6 +72,7 @@ var panel = new VisualElement();
             panel.style.borderTopRightRadius = 14;
             panel.style.borderBottomLeftRadius = 14;
             panel.style.borderBottomRightRadius = 14;
+            panel.pickingMode = PickingMode.Position;
             root.Add(panel);
 
             var eyebrow = new Label("BLACKTHORN VILLAGE  /  CHARACTER SELECT");
@@ -142,7 +158,12 @@ var panel = new VisualElement();
                 description.style.minHeight = 42;
                 card.Add(description);
 
-                var button = new Button(() => ChooseCharacter(index)) { text = "PLAY AS " + entry.displayName.ToUpperInvariant() };
+                var button = new Button(() =>
+                {
+                    Debug.Log("THE HUNT: Character selection clicked: " + entry.displayName);
+                    ChooseCharacter(index);
+                }) { text = "PLAY AS " + entry.displayName.ToUpperInvariant() };
+                button.pickingMode = PickingMode.Position;
                 button.style.marginTop = 14;
                 button.style.height = 38;
                 button.style.backgroundColor = new Color(0.55f, 0.31f, 0.16f);
@@ -196,6 +217,7 @@ var panel = new VisualElement();
             }
             if (cameraFollow != null) cameraFollow.SetTarget(activePlayer.transform);
             root.style.display = DisplayStyle.None;
+            if (mouseLockObject != null) mouseLockObject.SetActive(true);
             UnityEngine.Cursor.visible = false;
             UnityEngine.Cursor.lockState = CursorLockMode.None;
         }
@@ -244,6 +266,7 @@ var panel = new VisualElement();
         {
             if (activePlayer != null) Destroy(activePlayer);
             UnityEngine.Cursor.lockState = CursorLockMode.None;
+            if (mouseLockObject != null) mouseLockObject.SetActive(false);
             UnityEngine.Cursor.visible = true;
             root.style.display = DisplayStyle.Flex;
         }
