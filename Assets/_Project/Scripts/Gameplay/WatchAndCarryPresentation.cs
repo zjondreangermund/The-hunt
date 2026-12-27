@@ -8,9 +8,7 @@ namespace TheHunt.Gameplay
     {
         [SerializeField] private Transform character;
         [SerializeField] private KeyCode watchKey=KeyCode.Tab;
-        [SerializeField] private KeyCode carryKey=KeyCode.G;
         private GameObject watch;
-        private GameObject supply;
         private bool watchRaised;
         private void Start()
         {
@@ -25,21 +23,11 @@ namespace TheHunt.Gameplay
         private void Update()
         {
             if(Input.GetKeyDown(watchKey))watchRaised=!watchRaised;
-            if(Input.GetKeyDown(carryKey))ToggleSupply();
             if(watch!=null)
             {
                 watch.transform.localScale=Vector3.Lerp(watch.transform.localScale,
                     watchRaised?new Vector3(.10f,.024f,.10f):new Vector3(.075f,.018f,.075f),Time.deltaTime*8f);
             }
-        }
-        private void ToggleSupply()
-        {
-            if(supply!=null){Destroy(supply);supply=null;return;}
-            Transform hand=FindBone("right","hand")??character;
-            supply=GameObject.CreatePrimitive(PrimitiveType.Cube);supply.name="Visible carried supply bundle";
-            supply.transform.SetParent(hand,false);supply.transform.localPosition=new Vector3(.08f,-.1f,.22f);
-            supply.transform.localRotation=Quaternion.Euler(8f,0f,8f);supply.transform.localScale=new Vector3(.26f,.2f,.2f);
-            supply.GetComponent<Collider>().enabled=false;supply.GetComponent<Renderer>().material.color=new Color(.36f,.22f,.11f);
         }
         private Transform FindBone(string side,string part)
         {
