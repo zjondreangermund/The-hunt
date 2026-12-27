@@ -20,8 +20,8 @@ namespace TheHunt.UI
         private void Start(){Build();SetOpen(false);}
         private void Update()
         {
-            if(Input.GetKeyDown(journalKey)){currentPage="OBJECTIVES";SetOpen(!open);}
-            if(Input.GetKeyDown(watchKey)){currentPage="MAP";SetOpen(!open);}
+            if(Input.GetKeyDown(journalKey)){if(open&&currentPage=="OBJECTIVES")SetOpen(false);else{currentPage="OBJECTIVES";SetOpen(true);}}
+            if(Input.GetKeyDown(watchKey)){if(open&&currentPage=="MAP")SetOpen(false);else{currentPage="MAP";SetOpen(true);}}
             if(Input.GetKeyDown(KeyCode.Escape)&&open)SetOpen(false);
             if(open&&match!=null)RefreshPage();
         }
