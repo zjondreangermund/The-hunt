@@ -219,14 +219,29 @@ var panel = new VisualElement();
                 var controller = activePlayer.GetComponent<ThirdPersonPlayerController>();
                 if (controller != null) controller.SetCamera(gameplayCamera.transform);
             }
-            // Stop the imported Viking Village fly-around camera before taking over the view.
+            // Take exclusive control of the scene cameras. The imported Viking Village
+            // camera switcher responds to C and can otherwise steal the view from the player.
             DisableCameraRig(cinematicCameraRig);
             DisableCameraRig(cameraLoopObject);
-            if (gameplayCamera != null) gameplayCamera.enabled = true;
+            DisableCompetingCameraControllers();
+            if (gameplayCamera == null)
+                gameplayCamera = activePlayer.GetComponentInChildren<Camera>(true);
+            if (gameplayCamera != null)
+            {
+                foreach (Camera sceneCamera in FindObjectsByType<Camera>(FindObjectsSortMode.None))
+                    if (sceneCamera != gameplayCamera) sceneCamera.enabled = false;
+                gameplayCamera.enabled = true;
+                gameplayCamera.tag = "MainCamera";
+            }
+            if (cameraFollow == null && gameplayCamera != null)
+                cameraFollow = gameplayCamera.GetComponent<ThirdPersonCameraFollow>();
+            if (cameraFollow == null && gameplayCamera != null)
+                cameraFollow = gameplayCamera.gameObject.AddComponent<ThirdPersonCameraFollow>();
             if (cameraFollow != null)
             {
                 cameraFollow.enabled = true;
                 cameraFollow.SetTarget(activePlayer.transform);
+                cameraFollow.SnapToTarget();
             }
             root.style.display = DisplayStyle.None;
             if (mouseLockObject != null) mouseLockObject.SetActive(true);
@@ -234,6 +249,22 @@ var panel = new VisualElement();
             UnityEngine.Cursor.lockState = CursorLockMode.None;
         }
 
+
+        private void DisableCompetingCameraControllers()
+        {
+            foreach (MonoBehaviour behaviour in FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None))
+            {
+                if (behaviour == null || behaviour == this || behaviour is ThirdPersonCameraFollow)
+                    continue;
+
+                string typeName = behaviour.GetType().Name;
+                if (typeName.IndexOf("Camera", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    typeName.IndexOf("MouseLook", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    typeName.IndexOf("FPS", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    typeName.IndexOf("RigidBody", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    behaviour.enabled = false;
+            }
+        }
 
         private static void DisableCameraRig(GameObject rig)
         {
