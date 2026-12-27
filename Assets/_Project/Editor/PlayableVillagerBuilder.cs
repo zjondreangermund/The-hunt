@@ -72,8 +72,15 @@ namespace TheHunt.Editor
 
                 var animator = visual.GetComponentInChildren<Animator>(true);
                 if (animator == null) animator = visual.AddComponent<Animator>();
+                if (animator.avatar == null)
+                {
+                    var sourceAvatar = AssetDatabase.LoadAllAssetsAtPath(match).OfType<Avatar>().FirstOrDefault();
+                    if (sourceAvatar != null) animator.avatar = sourceAvatar;
+                }
                 animator.runtimeAnimatorController = animatorController;
                 animator.applyRootMotion = false;
+                if (animator.avatar == null)
+                    Debug.LogWarning("THE HUNT: " + CharacterNames[i] + " has no imported Avatar. Check the FBX Rig tab and set Animation Type to Humanoid or Generic as appropriate.");
 
                 var capsule = root.AddComponent<CharacterController>();
                 capsule.height = 1.75f;
@@ -122,8 +129,11 @@ namespace TheHunt.Editor
             for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
 
             // Move the visual mesh so the lowest visible point rests on the character root's ground plane.
-            Vector3 localMinimum = characterRoot.InverseTransformPoint(bounds.min);
-            visualRoot.localPosition += Vector3.up * -localMinimum.y;
+            // Bounds.min is a world-space AABB corner, so correct the visual using
+            // its actual world-space lowest point rather than inverse-transforming that corner.
+            float worldFootOffset = bounds.min.y - characterRoot.position.y;
+            float verticalScale = Mathf.Max(0.0001f, characterRoot.lossyScale.y);
+            visualRoot.localPosition += Vector3.up * (-worldFootOffset / verticalScale);
         }
 
         private static AnimatorController BuildAnimatorController(string path, AnimationClip[] clips)
@@ -147,9 +157,16 @@ namespace TheHunt.Editor
                 return controller;
             }
 
+            Debug.Log("THE HUNT: Animation clips for " + Path.GetFileName(path) + ": " +
+                string.Join(", ", clips.Select(c => c.name)));
+
             AnimationClip idle = FindClip(clips, "idle", "stand") ?? clips[0];
             AnimationClip walk = FindClip(clips, "walk", "move") ?? idle;
             AnimationClip run = FindClip(clips, "run", "sprint") ?? walk;
+
+            if (walk == idle || run == walk)
+                Debug.LogWarning("THE HUNT: " + Path.GetFileName(path) +
+                    " does not contain distinct idle/walk/run clips. It will not show proper locomotion until the FBX includes those animations.");
 
             var blend = new BlendTree
             {
