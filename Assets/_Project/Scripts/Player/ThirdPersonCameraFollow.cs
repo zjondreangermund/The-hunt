@@ -43,5 +43,13 @@ namespace TheHunt.Player
             target = value;
             if (target != null) yaw = target.eulerAngles.y;
         }
+
+        public void SnapToTarget()
+        {
+            if (target == null) return;
+            Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
+            transform.position = target.position + rotation * offset;
+            transform.LookAt(target.position + Vector3.up * lookHeight);
+        }
     }
 }
