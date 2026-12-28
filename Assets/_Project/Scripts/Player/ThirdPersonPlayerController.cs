@@ -45,6 +45,7 @@ namespace TheHunt.Player
         private Vector3 mantleEnd;
         private Vector3 mantleHandTarget;
         private int mantleId;
+        private readonly Collider[] mantleClearanceHits = new Collider[24];
 
 
         private void Awake()
@@ -94,13 +95,16 @@ namespace TheHunt.Player
             if (grounded && verticalVelocity.y < 0f)
                 verticalVelocity.y = -2f;
 
-            if (grounded && Input.GetButtonDown("Jump"))
+            if (Input.GetKeyDown(KeyCode.Space) || Input.GetButtonDown("Jump"))
             {
-                if (TryStartMantle(move))
+                if (grounded && TryStartMantle(move))
                     return;
 
-                verticalVelocity.y = Mathf.Sqrt(jumpHeight * -2f * gravity);
-                grounded = false;
+                if (grounded)
+                {
+                    verticalVelocity.y = Mathf.Sqrt(jumpHeight * -2f * gravity);
+                    grounded = false;
+                }
             }
 
             verticalVelocity.y += gravity * Time.deltaTime;
@@ -152,31 +156,43 @@ namespace TheHunt.Player
 
         private bool TryStartMantle(Vector3 move)
         {
-            Vector3 forward = move.sqrMagnitude > 0.01f
-                ? move.normalized
-                : transform.forward;
-            Vector3 chest = transform.position + Vector3.up * 1.05f;
+            Vector3 forward = move.sqrMagnitude > 0.01f ? move.normalized : transform.forward;
+            forward.y = 0f;
+            forward.Normalize();
+
+            // Probe the wall at torso height, then probe down beyond its front face.
+            Vector3 chest = transform.position + Vector3.up * Mathf.Min(1.0f, controller.height * 0.62f);
             if (!Physics.Raycast(chest, forward, out RaycastHit wallHit,
                 mantleForwardCheck, mantleMask, QueryTriggerInteraction.Ignore))
                 return false;
 
-            Vector3 topProbe = wallHit.point + forward * 0.32f + Vector3.up * (mantleMaxHeight + 0.4f);
+            Vector3 topProbe = wallHit.point + forward * (controller.radius + 0.28f) +
+                               Vector3.up * (mantleMaxHeight + 0.35f);
             if (!Physics.Raycast(topProbe, Vector3.down, out RaycastHit topHit,
-                mantleMaxHeight + 0.8f, mantleMask, QueryTriggerInteraction.Ignore))
+                mantleMaxHeight + 0.65f, mantleMask, QueryTriggerInteraction.Ignore))
                 return false;
 
             float ledgeHeight = topHit.point.y - transform.position.y;
-            if (ledgeHeight < mantleMinHeight || ledgeHeight > mantleMaxHeight)
-                return false;
-            if (Vector3.Dot(topHit.normal, Vector3.up) < 0.75f)
+            if (ledgeHeight < mantleMinHeight || ledgeHeight > mantleMaxHeight ||
+                Vector3.Dot(topHit.normal, Vector3.up) < 0.7f)
                 return false;
 
-            Vector3 landing = topHit.point + forward * 0.48f;
-            Vector3 capsuleBottom = landing + Vector3.up * (controller.radius + 0.08f);
+            Vector3 landing = topHit.point + forward * (controller.radius + 0.2f);
+            Vector3 capsuleBottom = landing + Vector3.up * (controller.radius + 0.04f);
             Vector3 capsuleTop = landing + Vector3.up * (controller.height - controller.radius);
-            if (Physics.CheckCapsule(capsuleBottom, capsuleTop, controller.radius * 0.88f,
-                mantleMask, QueryTriggerInteraction.Ignore))
-                return false;
+            int hitCount = Physics.OverlapCapsuleNonAlloc(capsuleBottom, capsuleTop,
+                controller.radius * 0.82f, mantleClearanceHits, mantleMask,
+                QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hitCount; i++)
+            {
+                Collider hit = mantleClearanceHits[i];
+                if (hit == null || hit == controller || hit.transform.IsChildOf(transform))
+                    continue;
+                // The ledge top can touch the very bottom of the destination capsule;
+                // only reject actual obstructions above the landing surface.
+                if (hit.bounds.max.y > landing.y + 0.22f)
+                    return false;
+            }
 
             isMantling = true;
             mantleTimer = 0f;
@@ -187,6 +203,7 @@ namespace TheHunt.Player
             grounded = false;
             controller.stepOffset = 0f;
             controller.enabled = false;
+            Debug.Log("THE HUNT: Mantle started. Ledge height: " + ledgeHeight.ToString("F2") + "m.");
             return true;
         }
 
