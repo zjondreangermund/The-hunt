@@ -122,6 +122,8 @@ namespace TheHunt.Editor
                 animator.applyRootMotion = false;
                 if (animator.avatar == null)
                     Debug.LogWarning("THE HUNT: " + CharacterNames[i] + " has no imported Avatar. Check the FBX Rig tab and set Animation Type to Humanoid or Generic as appropriate.");
+                else
+                    FitVisualToAvatarFeet(root.transform, visual.transform, animator);
 
                 var capsule = root.AddComponent<CharacterController>();
                 capsule.height = 1.75f;
@@ -175,6 +177,27 @@ namespace TheHunt.Editor
             float worldFootOffset = bounds.min.y - characterRoot.position.y;
             float verticalScale = Mathf.Max(0.0001f, characterRoot.lossyScale.y);
             visualRoot.localPosition += Vector3.up * (-worldFootOffset / verticalScale);
+        }
+
+
+        private static void FitVisualToAvatarFeet(Transform characterRoot, Transform visualRoot, Animator animator)
+        {
+            if (animator == null || animator.avatar == null || !animator.avatar.isValid || !animator.avatar.isHuman)
+                return;
+
+            Transform leftFoot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+            Transform rightFoot = animator.GetBoneTransform(HumanBodyBones.RightFoot);
+            if (leftFoot == null || rightFoot == null)
+            {
+                Debug.LogWarning("THE HUNT: Could not find both humanoid foot bones on " + visualRoot.name + ".");
+                return;
+            }
+
+            float lowestFoot = Mathf.Min(leftFoot.position.y, rightFoot.position.y);
+            float correction = characterRoot.position.y - lowestFoot + 0.025f;
+            visualRoot.position += Vector3.up * correction;
+            Debug.Log("THE HUNT: Ground-aligned " + visualRoot.name + " using humanoid foot bones (offset " +
+                      correction.ToString("F3") + "m).");
         }
 
         private static AnimatorController BuildAnimatorController(string path, AnimationClip[] clips)
