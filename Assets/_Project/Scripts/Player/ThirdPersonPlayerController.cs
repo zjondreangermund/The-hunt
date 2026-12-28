@@ -180,10 +180,11 @@ namespace TheHunt.Player
             mantleTimer = 0f;
             mantleStart = transform.position;
             mantleEnd = landing;
-            mantleHandTarget = wallHit.point + Vector3.up * (ledgeHeight - mantleHandDrop);
+            mantleHandTarget = new Vector3(wallHit.point.x, topHit.point.y - mantleHandDrop, wallHit.point.z);
             verticalVelocity = Vector3.zero;
             grounded = false;
             controller.stepOffset = 0f;
+            controller.enabled = false;
             return true;
         }
 
@@ -196,7 +197,7 @@ namespace TheHunt.Player
             float eased = t * t * (3f - 2f * t);
             Vector3 position = Vector3.Lerp(mantleStart, mantleEnd, eased);
             position.y += arc;
-            controller.Move(position - transform.position);
+            transform.position = position;
 
             if (characterAnimator != null)
             {
@@ -208,6 +209,7 @@ namespace TheHunt.Player
             if (t >= 1f)
             {
                 isMantling = false;
+                controller.enabled = true;
                 controller.stepOffset = stepOffset;
                 verticalVelocity.y = -2f;
                 grounded = true;
