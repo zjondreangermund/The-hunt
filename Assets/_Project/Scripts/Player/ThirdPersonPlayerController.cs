@@ -31,6 +31,21 @@ namespace TheHunt.Player
         private int speedId;
         private bool grounded;
         private bool canUseFootIk;
+        [Header("Jump and mantle")]
+        [SerializeField] private float mantleMinHeight = 0.55f;
+        [SerializeField] private float mantleMaxHeight = 1.65f;
+        [SerializeField] private float mantleForwardCheck = 0.72f;
+        [SerializeField] private float mantleDuration = 0.82f;
+        [SerializeField] private float mantleHandDrop = 0.12f;
+        [SerializeField] private LayerMask mantleMask = ~0;
+
+        private bool isMantling;
+        private float mantleTimer;
+        private Vector3 mantleStart;
+        private Vector3 mantleEnd;
+        private Vector3 mantleHandTarget;
+        private int mantleId;
+
 
         private void Awake()
         {
@@ -47,6 +62,12 @@ namespace TheHunt.Player
 
         private void Update()
         {
+            if (isMantling)
+            {
+                UpdateMantle();
+                return;
+            }
+
             if (cameraTransform == null) return;
 
             Vector2 input = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
@@ -73,6 +94,9 @@ namespace TheHunt.Player
 
             if (grounded && Input.GetButtonDown("Jump"))
             {
+                if (TryStartMantle(move))
+                    return;
+
                 verticalVelocity.y = Mathf.Sqrt(jumpHeight * -2f * gravity);
                 grounded = false;
             }
@@ -99,9 +123,95 @@ namespace TheHunt.Player
 
         private void OnAnimatorIK(int layerIndex)
         {
-            if (!canUseFootIk || characterAnimator == null || !grounded) return;
+            if (characterAnimator == null || !characterAnimator.isHuman) return;
+
+            if (isMantling)
+            {
+                ApplyMantleHand(AvatarIKGoal.LeftHand, -0.22f);
+                ApplyMantleHand(AvatarIKGoal.RightHand, 0.22f);
+                characterAnimator.SetIKPositionWeight(AvatarIKGoal.LeftFoot, 0.0f);
+                characterAnimator.SetIKPositionWeight(AvatarIKGoal.RightFoot, 0.0f);
+                return;
+            }
+
+            if (!canUseFootIk || !grounded) return;
             ApplyFootIk(AvatarIKGoal.LeftFoot);
             ApplyFootIk(AvatarIKGoal.RightFoot);
+        }
+
+        private void ApplyMantleHand(AvatarIKGoal hand, float sideOffset)
+        {
+            Vector3 target = mantleHandTarget + transform.right * sideOffset;
+            characterAnimator.SetIKPositionWeight(hand, 1f);
+            characterAnimator.SetIKRotationWeight(hand, 0.8f);
+            characterAnimator.SetIKPosition(hand, target);
+            characterAnimator.SetIKRotation(hand, Quaternion.LookRotation(-transform.forward, Vector3.up));
+        }
+
+        private bool TryStartMantle(Vector3 move)
+        {
+            Vector3 forward = move.sqrMagnitude > 0.01f
+                ? move.normalized
+                : transform.forward;
+            Vector3 chest = transform.position + Vector3.up * 1.05f;
+            if (!Physics.Raycast(chest, forward, out RaycastHit wallHit,
+                mantleForwardCheck, mantleMask, QueryTriggerInteraction.Ignore))
+                return false;
+
+            Vector3 topProbe = wallHit.point + forward * 0.32f + Vector3.up * (mantleMaxHeight + 0.4f);
+            if (!Physics.Raycast(topProbe, Vector3.down, out RaycastHit topHit,
+                mantleMaxHeight + 0.8f, mantleMask, QueryTriggerInteraction.Ignore))
+                return false;
+
+            float ledgeHeight = topHit.point.y - transform.position.y;
+            if (ledgeHeight < mantleMinHeight || ledgeHeight > mantleMaxHeight)
+                return false;
+            if (Vector3.Dot(topHit.normal, Vector3.up) < 0.75f)
+                return false;
+
+            Vector3 landing = topHit.point + forward * 0.48f;
+            Vector3 capsuleBottom = landing + Vector3.up * (controller.radius + 0.08f);
+            Vector3 capsuleTop = landing + Vector3.up * (controller.height - controller.radius);
+            if (Physics.CheckCapsule(capsuleBottom, capsuleTop, controller.radius * 0.88f,
+                mantleMask, QueryTriggerInteraction.Ignore))
+                return false;
+
+            isMantling = true;
+            mantleTimer = 0f;
+            mantleStart = transform.position;
+            mantleEnd = landing;
+            mantleHandTarget = wallHit.point + Vector3.up * (ledgeHeight - mantleHandDrop);
+            verticalVelocity = Vector3.zero;
+            grounded = false;
+            controller.stepOffset = 0f;
+            return true;
+        }
+
+        private void UpdateMantle()
+        {
+            mantleTimer += Time.deltaTime;
+            float t = Mathf.Clamp01(mantleTimer / mantleDuration);
+            // A short lift, reach, then pull over the ledge with a controlled landing.
+            float arc = Mathf.Sin(t * Mathf.PI) * 0.18f;
+            float eased = t * t * (3f - 2f * t);
+            Vector3 position = Vector3.Lerp(mantleStart, mantleEnd, eased);
+            position.y += arc;
+            controller.Move(position - transform.position);
+
+            if (characterAnimator != null)
+            {
+                characterAnimator.SetFloat(speedId, 0f);
+                characterAnimator.SetIKPositionWeight(AvatarIKGoal.LeftHand, 1f);
+                characterAnimator.SetIKPositionWeight(AvatarIKGoal.RightHand, 1f);
+            }
+
+            if (t >= 1f)
+            {
+                isMantling = false;
+                controller.stepOffset = stepOffset;
+                verticalVelocity.y = -2f;
+                grounded = true;
+            }
         }
 
         private void ApplyFootIk(AvatarIKGoal foot)
