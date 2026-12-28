@@ -57,7 +57,9 @@ namespace TheHunt.Player
                 cameraTransform = Camera.main.transform;
             if (characterAnimator == null) characterAnimator = GetComponentInChildren<Animator>(true);
             speedId = Animator.StringToHash("Speed");
-            canUseFootIk = useFootIk && characterAnimator != null && characterAnimator.isHuman;
+            canUseFootIk = useFootIk && characterAnimator != null && characterAnimator.isHuman &&
+                           characterAnimator.avatar != null && characterAnimator.avatar.isValid &&
+                           characterAnimator.avatar.isHuman;
         }
 
         private void Update()
@@ -218,21 +220,39 @@ namespace TheHunt.Player
 
         private void ApplyFootIk(AvatarIKGoal foot)
         {
-            Vector3 animatedFoot = characterAnimator.GetIKPosition(foot);
-            Vector3 origin = animatedFoot + Vector3.up * footProbeHeight;
-            if (!Physics.Raycast(origin, Vector3.down, out RaycastHit hit,
-                footProbeHeight + footProbeDistance, groundMask, QueryTriggerInteraction.Ignore))
+            HumanBodyBones footBone = foot == AvatarIKGoal.LeftFoot
+                ? HumanBodyBones.LeftFoot : HumanBodyBones.RightFoot;
+            Transform bone = characterAnimator.GetBoneTransform(footBone);
+            if (bone == null)
             {
                 characterAnimator.SetIKPositionWeight(foot, 0f);
                 characterAnimator.SetIKRotationWeight(foot, 0f);
                 return;
             }
 
-            Vector3 footPosition = hit.point + Vector3.up * 0.035f;
-            Quaternion footRotation = Quaternion.FromToRotation(Vector3.up, hit.normal) *
-                                      characterAnimator.GetIKRotation(foot);
+            // Use the actual animated foot bone, not the uninitialised IK goal.
+            // Only correct feet that are close to the ground; this preserves the
+            // swing phase and avoids dragging a lifted foot down or twisting the knee.
+            Vector3 animatedFoot = bone.position;
+            Vector3 origin = animatedFoot + Vector3.up * footProbeHeight;
+            if (!Physics.Raycast(origin, Vector3.down, out RaycastHit hit,
+                footProbeHeight + footProbeDistance, groundMask, QueryTriggerInteraction.Ignore) ||
+                animatedFoot.y - hit.point.y > 0.22f)
+            {
+                characterAnimator.SetIKPositionWeight(foot, 0f);
+                characterAnimator.SetIKRotationWeight(foot, 0f);
+                return;
+            }
+
+            float verticalCorrection = Mathf.Clamp(hit.point.y + 0.035f - animatedFoot.y, -0.12f, 0.12f);
+            Vector3 footPosition = animatedFoot + Vector3.up * verticalCorrection;
+            Vector3 forwardOnGround = Vector3.ProjectOnPlane(bone.forward, hit.normal).normalized;
+            if (forwardOnGround.sqrMagnitude < 0.001f)
+                forwardOnGround = Vector3.ProjectOnPlane(transform.forward, hit.normal).normalized;
+            Quaternion footRotation = Quaternion.LookRotation(forwardOnGround, hit.normal);
+
             characterAnimator.SetIKPositionWeight(foot, footIkWeight);
-            characterAnimator.SetIKRotationWeight(foot, footIkWeight);
+            characterAnimator.SetIKRotationWeight(foot, footIkWeight * 0.65f);
             characterAnimator.SetIKPosition(foot, footPosition);
             characterAnimator.SetIKRotation(foot, footRotation);
         }
